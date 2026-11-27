@@ -863,17 +863,23 @@ class Disciple_Tools_Posts_Endpoints {
 
     public function check_field_value_exists( WP_REST_Request $request ) {
         $params = $request->get_params();
-        $communication_channels = DT_Posts::get_field_settings_by_type( $params['post_type'], 'communication_channel' );
-        if ( in_array( $params['post_type'], $communication_channels ) ) {
-            return new WP_Error( __METHOD__, 'Invalid communication_channel' );
-        }
         if ( isset( $params['post_type'] ) && isset( $params['communication_channel'] ) && isset( $params['field_value'] ) ) {
+            $post_type = sanitize_text_field( wp_unslash( $params['post_type'] ) );
+            $communication_channels = DT_Posts::get_field_settings_by_type( $post_type, 'communication_channel' );
+            if ( !is_string( $params['communication_channel'] ) || !in_array( $params['communication_channel'], $communication_channels, true ) ) {
+                return new WP_Error( __METHOD__, 'Invalid communication_channel', [ 'status' => 400 ] );
+            }
+            if ( !is_scalar( $params['field_value'] ) ) {
+                return [];
+            }
             global $wpdb;
             $result = $wpdb->get_results( $wpdb->prepare(
-                "SELECT `post_id`
-                    FROM $wpdb->postmeta
-                    WHERE meta_key LIKE %s
-                    AND meta_value = %s;", $params['communication_channel'] . '_%', $params['field_value'] ) );
+                "SELECT pm.post_id AS post_id
+                    FROM $wpdb->postmeta pm
+                    INNER JOIN $wpdb->posts p ON ( p.ID = pm.post_id AND p.post_type = %s )
+                    WHERE pm.meta_key LIKE %s
+                    AND pm.meta_key NOT LIKE %s
+                    AND pm.meta_value = %s;", $post_type, $wpdb->esc_like( $params['communication_channel'] . '_' ) . '%', '%\_details', $params['field_value'] ) );
             return $result;
         }
         return [];
