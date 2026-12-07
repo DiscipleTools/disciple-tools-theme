@@ -65,4 +65,26 @@ class DT_Posts_DT_Posts_Duplicate_Merge_Permissions extends WP_UnitTestCase {
         $this->assertNotWPError( $result );
         $this->assertEquals( $own['ID'], $result['ID'] );
     }
+
+    public function test_site_link_with_update_any_merges_duplicate_it_cannot_view(){
+        wp_set_current_user( 0 );
+        Site_Link_System::add_capabilities_required_by_type( 'create_update_contacts' );
+        $this->assertFalse( DT_Posts::can_access( 'contacts' ) );
+        $this->assertFalse( DT_Posts::can_view( 'contacts', $this->existing_id ) );
+
+        $result = $this->create_with_duplicate_check( 'Site link contact', '5559990001' );
+
+        $this->assertNotWPError( $result );
+        $this->assertSame( [ 'ID' => $this->existing_id ], $result );
+    }
+
+    public function test_site_link_with_create_only_does_not_merge(){
+        wp_set_current_user( 0 );
+        Site_Link_System::add_capabilities_required_by_type( 'create_contacts' );
+
+        $result = $this->create_with_duplicate_check( 'Site link contact', '5559990001' );
+
+        $this->assertNotWPError( $result );
+        $this->assertNotEquals( $this->existing_id, $result['ID'] );
+    }
 }

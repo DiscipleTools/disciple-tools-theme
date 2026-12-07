@@ -106,16 +106,18 @@ class DT_Posts extends Disciple_Tools_Posts {
                 if ( is_wp_error( $updated_post ) ){
                     return $updated_post;
                 }
+                // update_post returns only the ID when the caller can't view the record; the comment needs the full post.
+                $merged_post = isset( $updated_post['post_type'] ) ? $updated_post : self::get_post( $post_type, $duplicate_post_id, false, false );
                 //if update successful, comment and return.
                 $update_comment = __( 'This record was automatically updated rather than creating a new record.', 'disciple_tools' );
-                if ( !$silent ){
-                    if ( isset( $updated_post['assigned_to']['id'], $updated_post['assigned_to']['display'] ) ) {
-                        $update_comment = '@[' . $updated_post['assigned_to']['display'] . '](' . $updated_post['assigned_to']['id'] . ') ' . $update_comment;
+                if ( !$silent && is_array( $merged_post ) ){
+                    if ( isset( $merged_post['assigned_to']['id'], $merged_post['assigned_to']['display'] ) ) {
+                        $update_comment = '@[' . $merged_post['assigned_to']['display'] . '](' . $merged_post['assigned_to']['id'] . ') ' . $update_comment;
                     }
                 }
                 //add a second to the comments so when we display logs activity shows first and then comments.
                 $comment_date = dt_format_date( time() -1, 'Y-m-d H:i:s' );
-                self::add_post_comment( $updated_post['post_type'], $updated_post['ID'], $update_comment, 'comment', [ 'comment_date' => $comment_date ], false, $silent );
+                self::add_post_comment( $post_type, $updated_post['ID'], $update_comment, 'comment', [ 'comment_date' => $comment_date ], false, $silent );
 
                 if ( $check_permissions && !self::can_view( $post_type, $updated_post['ID'] ) ){
                     return [ 'ID' => $updated_post['ID'] ];

@@ -202,11 +202,12 @@ class DT_Posts_Hooks {
                 if ( $post_type === 'contacts' ){
                     $fields[] = [ 'type' => [ '-personal', '-placeholder' ] ];
                 }
+                // Searches every record; create_post only merges into duplicates the caller can update.
                 $search_result = DT_Posts::search_viewable_post( $post_type, [
                     'sort'             => !empty( $status_key ) ? $status_key : '-post_date',
                     'fields'           => $fields,
                     'fields_to_search' => array_keys( $search_values )
-                ], $check_permissions );
+                ], false );
 
                 // Package identified duplicates.
                 if ( ! empty( $search_result ) && ! is_wp_error( $search_result ) && isset( $search_result['posts'] ) ) {
