@@ -264,9 +264,15 @@ jQuery(function ($) {
       case 'user_select': {
         let user_select_typeahead =
           window.Typeahead['.js-typeahead-' + field_id];
+        if (user_select_typeahead) {
+          return !window.lodash.isEmpty(user_select_typeahead.item);
+        }
+        const user_select_value = $(td_field_input)
+          .find('[id="' + field_id + '"]')
+          .val();
         return (
-          user_select_typeahead &&
-          !window.lodash.isEmpty(user_select_typeahead.item)
+          Array.isArray(user_select_value) &&
+          user_select_value.some((x) => !x.delete)
         );
       }
 
@@ -324,6 +330,14 @@ jQuery(function ($) {
 
           case 'user_select': {
             let user_select_typeahead_field_input = '.js-typeahead-' + field_id;
+
+            // Fields without a typeahead input render as dt-users-connection
+            if (!$(td).find(user_select_typeahead_field_input).length) {
+              $(td)
+                .find('#' + field_id)
+                .prop('disabled', read_only);
+              break;
+            }
 
             // Disable field accordingly, based on read-only flag
             $(td)
@@ -925,6 +939,11 @@ jQuery(function ($) {
             update_typeahead_user_select.item =
               source_typeahead_user_select.item;
           }
+        } else if (is_selected && mergedField.is('dt-users-connection')) {
+          const sourceValue = (sourceField.val() || []).filter(
+            (x) => !x.delete,
+          );
+          mergedField.attr('value', JSON.stringify(sourceValue));
         }
 
         break;
@@ -1222,6 +1241,12 @@ jQuery(function ($) {
               }
               return retVal;
             });
+            break;
+          case 'dt-users-connection':
+            // An empty user_select would be saved as the base user
+            if (value === '') {
+              return;
+            }
             break;
           default:
             break;
