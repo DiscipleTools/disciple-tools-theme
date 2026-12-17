@@ -25,6 +25,37 @@ if ( ! class_exists( 'DT_Extensions_Menu' ) ) {
 
         public function __construct() {
             add_action( 'admin_menu', array( $this, 'menu' ) );
+            add_action( 'admin_menu', array( $this, 'sort_submenu' ), 999 );
+        }
+
+        /**
+         * Sort the extensions submenu alphabetically, once all plugins have registered their pages.
+         * The "Extensions (D.T)" page itself stays first.
+         *
+         * @return void
+         */
+        public function sort_submenu() {
+            global $submenu;
+            if ( empty( $submenu['dt_extensions'] ) || ! is_array( $submenu['dt_extensions'] ) ) {
+                return;
+            }
+
+            $pinned = [];
+            $items = [];
+            foreach ( $submenu['dt_extensions'] as $item ) {
+                if ( isset( $item[2] ) && 'dt_extensions' === $item[2] ) {
+                    $pinned[] = $item;
+                } else {
+                    $items[] = $item;
+                }
+            }
+
+            // Titles may contain markup (e.g. count badges), so compare the plain text.
+            usort( $items, function ( $a, $b ) {
+                return strnatcasecmp( wp_strip_all_tags( $a[0] ?? '' ), wp_strip_all_tags( $b[0] ?? '' ) );
+            } );
+
+            $submenu['dt_extensions'] = array_merge( $pinned, $items ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
         }
 
         public function menu() {
