@@ -1,0 +1,37 @@
+// DtUI: styles for the vanilla replacements of Foundation JS plugins.
+// See dt-assets/js/dt-ui/.
+
+// Modal (replaces Foundation Reveal).
+// The overlay is a <dialog class="reveal-overlay dt-modal-overlay">, so
+// Foundation's .reveal-overlay and .reveal styles still apply. These rules
+// neutralize the browser's default <dialog> styling.
+dialog.dt-modal-overlay {
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  // .reveal-overlay sets display: none; show it while the dialog is open.
+  &[open] {
+    display: block;
+  }
+
+  // Foundation's JS showed the .reveal with an inline display; do it in CSS.
+  &[open] > .reveal {
+    display: block;
+  }
+
+  // nativeModal: the dialog is in the top layer and already dims via its own
+  // background, so keep the UA backdrop transparent.
+  &::backdrop {
+    background: transparent;
+  }
+
+  // fullScreen / .full modals have no visible overlay.
+  &.dt-modal-overlay--bare {
+    background-color: transparent;
+  }
+}
