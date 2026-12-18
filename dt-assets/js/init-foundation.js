@@ -10,7 +10,6 @@ import { OffCanvas } from 'foundation-sites/js/foundation.offcanvas';
 import { Tabs } from 'foundation-sites/js/foundation.tabs';
 import { ResponsiveAccordionTabs } from 'foundation-sites/js/foundation.responsiveAccordionTabs';
 import { ResponsiveMenu } from 'foundation-sites/js/foundation.responsiveMenu';
-import { Reveal } from 'foundation-sites/js/foundation.reveal';
 import { SmoothScroll } from 'foundation-sites/js/foundation.smoothScroll';
 import { Sticky } from 'foundation-sites/js/foundation.sticky';
 import { Toggler } from 'foundation-sites/js/foundation.toggler';
@@ -34,7 +33,8 @@ Foundation.plugin(OffCanvas, 'OffCanvas');
 Foundation.plugin(Tabs, 'Tabs');
 Foundation.plugin(ResponsiveAccordionTabs, 'ResponsiveAccordionTabs');
 Foundation.plugin(ResponsiveMenu, 'ResponsiveMenu');
-Foundation.plugin(Reveal, 'Reveal');
+// Reveal is replaced by DtUI.modal (dt-assets/js/dt-ui), which also provides
+// window.Foundation.Reveal for backward compatibility.
 Foundation.plugin(SmoothScroll, 'SmoothScroll');
 Foundation.plugin(Sticky, 'Sticky');
 Foundation.plugin(Toggler, 'Toggler');
