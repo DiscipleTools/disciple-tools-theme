@@ -104,7 +104,7 @@ The theme's own call sites (`.foundation('open')` → `DtUI.modal.open()`) can b
 ### Phase 1: Modal ✅ (this change)
 
 - `DtUI.modal.open/close/toggle/get/init`, and the `Modal` class.
-- Compat: `$(el).foundation('open'|'close'|'toggle'|'_destroy')`, `$(document).foundation()` re-init, `new Foundation.Reveal($el)`, `Foundation.Reveal.defaults`, `$el.data('zfPlugin')`, `open.zf.reveal`/`closed.zf.reveal`, `.is-reveal-open`/`.zf-has-scroll` on `<html>`, `aria-hidden` updates, Foundation's `vOffset` positioning, multipleOpened=false behavior, and focus restore.
+- Compat: `$(el).foundation('open'|'close'|'toggle'|'_destroy')`, `$(document).foundation()` re-init, `new Foundation.Reveal($el)`, `Foundation.Reveal.defaults`, `$el.data('zfPlugin')`, `open.zf.reveal`/`closed.zf.reveal`, `.is-reveal-open`/`.zf-has-scroll` on `<html>`, `aria-hidden` updates, Foundation's `vOffset` positioning, multipleOpened=false behavior, focus restore, `data-options="key:value;"` parsing, `closed.zf.reveal` fired after the content reset and focus restore, and a bare `data-close` closing the modal unless it's inside a `[data-closable]` (it passes through accordions, tabs and dropdowns, as with Foundation).
 - Verified on dtplayground (list page + contact record, desktop + 390px mobile):
   - All 11 list-page and 27 record-page reveals initialize.
   - The filter modal opens via `data-open`, via `.foundation('open')` and via a real click.

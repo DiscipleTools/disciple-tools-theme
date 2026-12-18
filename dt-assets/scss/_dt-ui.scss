@@ -30,8 +30,16 @@ dialog.dt-modal-overlay {
     background: transparent;
   }
 
-  // fullScreen / .full modals have no visible overlay.
+  // fullScreen / .full and data-overlay="false" modals have no visible
+  // overlay. The <dialog> still covers the viewport, so let clicks through to
+  // the page (as with Foundation, which added no overlay) and only catch them
+  // on the modal itself.
   &.dt-modal-overlay--bare {
     background-color: transparent;
+    pointer-events: none;
+
+    > .reveal {
+      pointer-events: auto;
+    }
   }
 }

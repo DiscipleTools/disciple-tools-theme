@@ -124,10 +124,9 @@ export class Modal {
     element.setAttribute('aria-hidden', 'true');
 
     if (this.id) {
+      const id = cssEscape(this.id);
       document
-        .querySelectorAll(
-          `[data-open="${this.id}"], [data-toggle="${this.id}"]`,
-        )
+        .querySelectorAll(`[data-open="${id}"], [data-toggle="${id}"]`)
         .forEach((anchor) => {
           anchor.setAttribute('aria-controls', this.id);
           anchor.setAttribute('aria-haspopup', 'dialog');
@@ -148,8 +147,32 @@ export class Modal {
         this.close();
       }
     };
+    this._onDialogClose = () => {
+      // The browser closed the dialog without going through close(): a
+      // <form method="dialog"> submit, or Chrome's close watcher on a
+      // nativeModal. Run the bookkeeping, unless the modal has since been
+      // reopened (the close event from our own close() arrives async).
+      if (this.isActive && !this.overlay.open) {
+        this.close();
+      }
+    };
+    // overlay: false has no overlay to click, so (like Foundation) a click
+    // anywhere outside the modal closes it when closeOnClick is set.
+    this._onOutsideClick = (event) => {
+      const target = event.target;
+      if (
+        !target ||
+        !target.isConnected ||
+        target === this.element ||
+        this.element.contains(target)
+      ) {
+        return;
+      }
+      this.close();
+    };
     this.overlay.addEventListener('click', this._onOverlayClick);
     this.overlay.addEventListener('cancel', this._onCancel);
+    this.overlay.addEventListener('close', this._onDialogClose);
   }
 
   open() {
@@ -184,23 +207,43 @@ export class Modal {
     this.isActive = true;
     openStack.push(this);
 
+    // show()/showModal() focus the first focusable control unless something
+    // has autofocus. Point it at the container so typeaheads, date pickers
+    // and dt-* fields don't open (and fire requests) on every open. Focusing
+    // the container also matches Foundation and avoids popping the
+    // on-screen keyboard on mobile.
+    this.element.setAttribute('tabindex', '-1');
+    this.element.setAttribute('autofocus', '');
+
     this.isNative = Boolean(this.options.nativeModal && this.options.overlay);
     if (this.isNative) {
       this.overlay.showModal();
     } else {
       this.overlay.show();
     }
-    // Like Foundation's $element.show(): overrides inline style="display:none"
-    // in markup, and must happen before _updatePosition() measures the height.
+    // Like Foundation's $overlay.show() / $element.show(): inline display so
+    // the modal shows even where the theme CSS isn't loaded, and overrides
+    // inline style="display:none" in markup. Must happen before
+    // _updatePosition() measures the height.
+    this.overlay.style.display = 'block';
     this.element.style.display = 'block';
     this.element.scrollTop = 0;
     this._updatePosition();
 
     this.element.setAttribute('aria-hidden', 'false');
-    this.element.setAttribute('tabindex', '-1');
-    // Focus the container (not the first input) to match Foundation and avoid
-    // popping the on-screen keyboard on mobile.
     this.element.focus({ preventScroll: true });
+    this.element.removeAttribute('autofocus');
+
+    if (
+      !this.options.overlay &&
+      this.options.closeOnClick &&
+      !this.options.fullScreen
+    ) {
+      // Deferred so the click that opened the modal doesn't close it.
+      this._outsideClickTimer = setTimeout(() => {
+        document.addEventListener('click', this._onOutsideClick);
+      }, 0);
+    }
 
     addGlobalClasses();
     bindGlobalListeners();
@@ -218,11 +261,15 @@ export class Modal {
       openStack.splice(index, 1);
     }
 
+    clearTimeout(this._outsideClickTimer);
+    document.removeEventListener('click', this._onOutsideClick);
+
     const scrollTop = parseInt(document.documentElement.style.top, 10);
     if (this.overlay.open) {
       this.overlay.close();
     }
     // Like Foundation's $element.hide(), so :visible checks keep working.
+    this.overlay.style.display = '';
     this.element.style.display = 'none';
     this.element.setAttribute('aria-hidden', 'true');
 
@@ -230,8 +277,6 @@ export class Modal {
       removeGlobalClasses();
       enableScroll(scrollTop);
     }
-
-    emit(this.element, 'closed.zf.reveal', 'dt:modal:closed', { modal: this });
 
     if (this.options.resetOnClose) {
       // Foundation behavior: reset content (e.g. stop embedded video).
@@ -244,6 +289,11 @@ export class Modal {
     if (anchor && anchor.isConnected && typeof anchor.focus === 'function') {
       anchor.focus({ preventScroll: true });
     }
+
+    // Fired last, as Foundation did: a handler that opens another modal,
+    // reopens this one or moves focus isn't undone by the reset or the focus
+    // restore above.
+    emit(this.element, 'closed.zf.reveal', 'dt:modal:closed', { modal: this });
     return true;
   }
 
@@ -259,6 +309,7 @@ export class Modal {
     this.close();
     this.overlay.removeEventListener('click', this._onOverlayClick);
     this.overlay.removeEventListener('cancel', this._onCancel);
+    this.overlay.removeEventListener('close', this._onDialogClose);
     if (this.overlay.parentNode) {
       this.overlay.parentNode.insertBefore(this.element, this.overlay);
       this.overlay.remove();
@@ -463,13 +514,31 @@ export function initModals(roots) {
       return;
     }
     if (root.nodeType === 1 && root.matches(MODAL_SELECTOR)) {
-      ensureModal(root);
+      safeEnsureModal(root);
     }
     if (typeof root.querySelectorAll === 'function') {
-      root.querySelectorAll(MODAL_SELECTOR).forEach((el) => ensureModal(el));
+      root.querySelectorAll(MODAL_SELECTOR).forEach(safeEnsureModal);
     }
   });
   cleanupOrphanOverlays();
+}
+
+// Like Foundation's reflow: one broken modal is logged and skipped, so it
+// can't stop the rest of $(document).foundation() (other modals, Tabs,
+// Dropdowns, OffCanvas, ...).
+function safeEnsureModal(element) {
+  try {
+    ensureModal(element);
+  } catch (error) {
+    console.error('[DtUI] Could not initialize modal', element, error);
+  }
+}
+
+function cssEscape(value) {
+  if (window.CSS && typeof window.CSS.escape === 'function') {
+    return window.CSS.escape(value);
+  }
+  return String(value).replace(/["\\]/g, '\\$&');
 }
 
 // Code that removes a .reveal and re-appends fresh markup (dt-storage.js does

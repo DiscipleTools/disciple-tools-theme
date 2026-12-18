@@ -72,12 +72,60 @@ function safeQuery(selector) {
  * become numbers, and an empty attribute stays "" (falsy).
  */
 export function readDataOptions(element) {
+  return Object.assign(
+    {},
+    readDataAttributes(element),
+    parseDataOptions(element.getAttribute('data-options')),
+  );
+}
+
+/**
+ * Parse data-options="closeOnEsc:false; multipleOpened:true;" the way
+ * Foundation.reflow does: split on ";" then ":", trim, and convert
+ * "true"/"false"/numbers. These override the single data-* attributes.
+ */
+export function parseDataOptions(value) {
+  const options = {};
+  if (!value) {
+    return options;
+  }
+  String(value)
+    .split(';')
+    .forEach((pair) => {
+      const parts = pair.split(':').map((part) => part.trim());
+      if (parts[0]) {
+        options[parts[0]] = parseOptionValue(parts[1]);
+      }
+    });
+  return options;
+}
+
+function parseOptionValue(str) {
+  if (str === 'true') {
+    return true;
+  }
+  if (str === 'false') {
+    return false;
+  }
+  if (!isNaN(str * 1)) {
+    return parseFloat(str);
+  }
+  return str;
+}
+
+function readDataAttributes(element) {
   const $ = getJQuery();
   if ($) {
-    return $(element).data();
+    const data = Object.assign({}, $(element).data());
+    delete data.options;
+    delete data.zfPlugin;
+    return data;
   }
   const options = {};
   Object.keys(element.dataset).forEach((key) => {
+    if (key === 'options') {
+      return;
+    }
     const value = element.dataset[key];
     if (value === 'true') {
       options[key] = true;

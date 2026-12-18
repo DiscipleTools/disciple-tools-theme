@@ -14,10 +14,12 @@
 
 const resolvers = [];
 
-// Elements that are a "component boundary" for a bare data-close. If the
-// nearest one is not claimed by a DtUI component, Foundation handles it.
-const BOUNDARY_SELECTOR =
-  '[data-reveal], [data-dropdown], [data-off-canvas], [data-closable], [data-dropdown-menu], [data-accordion], [data-tabs]';
+// A bare data-close stops at the nearest [data-closable]: Foundation's
+// closable listener handles that one, and Reveal didn't close for it either.
+// Other Foundation components (dropdowns, accordions, tabs) are not a
+// boundary: the close event bubbled through them and Reveal still closed, so
+// a Cancel button inside an accordion inside a modal closes the modal.
+const BOUNDARY_SELECTOR = '[data-closable], [data-closeable]';
 
 /**
  * @param {(element: Element) => ({open, close, toggle}|null)} resolve
@@ -61,8 +63,7 @@ function closeNearest(trigger) {
       controller.close(trigger);
       return;
     }
-    if (node !== trigger && node.matches(BOUNDARY_SELECTOR)) {
-      // Nearest component isn't ours (e.g. a Foundation dropdown).
+    if (node.matches(BOUNDARY_SELECTOR)) {
       return;
     }
     node = node.parentElement;
