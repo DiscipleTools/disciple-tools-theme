@@ -42,9 +42,8 @@ if ( ! current_user_can( 'access_disciple_tools' ) ) {
         return $a['name'] <=> $b['name'];
     });
     ?>
-    <div data-sticky-container class="hide-for-small-only" style="z-index: 9">
+    <div class="hide-for-small-only dt-sticky-list-actions">
         <nav role="navigation"
-             data-sticky data-options="marginTop:0;" data-top-anchor="1"
              class="second-bar list-actions-bar">
             <div class="container-width buttons-row" ><!--  /* DESKTOP VIEW BUTTON AREA */ -->
                 <a class="button dt-green create-post-desktop" href="<?php echo esc_url( home_url( '/' ) . $post_type ) . '/new' ?>">

@@ -3,8 +3,7 @@
 
                     </div> <!-- end #inner-footer -->
                 </footer> <!-- end .footer -->
-            </div>  <!-- end .main-content -->
-        </div> <!-- end .off-canvas-wrapper -->
+            </div>  <!-- end .dt-page-content -->
         <?php get_template_part( 'dt-assets/parts/modals/modal', 'help' ); ?>
         <?php get_template_part( 'dt-assets/parts/modals/modal', 'support' ); ?>
         <?php wp_footer(); ?>

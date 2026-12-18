@@ -34,15 +34,19 @@
 
     </head>
 
-    <!-- Uncomment this line if using the Off-Canvas Menu -->
-
     <body <?php body_class(); ?>>
 
-        <div class="off-canvas-wrapper">
+        <?php // Mobile navigation drawer (a <dialog>, so its place in the page doesn't matter).
+        get_template_part( 'dt-assets/parts/nav', 'mobile' ); ?>
 
-            <?php get_template_part( 'dt-assets/parts/nav', 'offcanvas' ); ?>
-
-            <div class="off-canvas-content" data-off-canvas-content>
+            <?php
+            /*
+             * Page content wrapper. The off-canvas-content class is kept from the
+             * Foundation off-canvas layout because the theme and plugins append
+             * modals to it (jQuery('.off-canvas-content').append(...)).
+             */
+            ?>
+            <div class="off-canvas-content dt-page-content">
 
                 <header class="header" role="banner">
 

@@ -198,11 +198,6 @@ export class Modal {
       });
     }
 
-    const isFirst = openStack.length === 0;
-    if (isFirst) {
-      disableScroll();
-    }
-
     this.activeAnchor = document.activeElement;
     this.isActive = true;
     openStack.push(this);
@@ -264,7 +259,6 @@ export class Modal {
     clearTimeout(this._outsideClickTimer);
     document.removeEventListener('click', this._onOutsideClick);
 
-    const scrollTop = parseInt(document.documentElement.style.top, 10);
     if (this.overlay.open) {
       this.overlay.close();
     }
@@ -275,7 +269,6 @@ export class Modal {
 
     if (openStack.length === 0) {
       removeGlobalClasses();
-      enableScroll(scrollTop);
     }
 
     if (this.options.resetOnClose) {
@@ -361,24 +354,10 @@ function documentIsScrollable() {
   return document.documentElement.scrollHeight > window.innerHeight;
 }
 
-// Same technique as Foundation: html is position:fixed while a modal is open
-// (via .is-reveal-open CSS), offset by the scroll position to avoid a jump.
-function disableScroll() {
-  if (documentIsScrollable()) {
-    document.documentElement.style.top = `${-window.scrollY}px`;
-  }
-}
-
-function enableScroll(scrollTop) {
-  const html = document.documentElement;
-  if (html.style.top) {
-    html.style.top = '';
-    if (!isNaN(scrollTop)) {
-      window.scrollTo(window.scrollX, -scrollTop);
-    }
-  }
-}
-
+// Page scroll is locked by CSS while a modal is open: .is-reveal-open sets
+// overflow: hidden on <html> (_dt-ui.scss). Foundation instead made <html>
+// position: fixed, offset by -scrollY, which reset the page's scroll position
+// to 0 and so pushed the sticky header off-screen.
 function addGlobalClasses() {
   const html = document.documentElement;
   html.classList.toggle('zf-has-scroll', documentIsScrollable());

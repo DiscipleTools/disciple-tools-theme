@@ -6,12 +6,10 @@ import { Dropdown } from 'foundation-sites/js/foundation.dropdown';
 import { DropdownMenu } from 'foundation-sites/js/foundation.dropdownMenu';
 import { Equalizer } from 'foundation-sites/js/foundation.equalizer';
 import { Magellan } from 'foundation-sites/js/foundation.magellan';
-import { OffCanvas } from 'foundation-sites/js/foundation.offcanvas';
 import { Tabs } from 'foundation-sites/js/foundation.tabs';
 import { ResponsiveAccordionTabs } from 'foundation-sites/js/foundation.responsiveAccordionTabs';
 import { ResponsiveMenu } from 'foundation-sites/js/foundation.responsiveMenu';
 import { SmoothScroll } from 'foundation-sites/js/foundation.smoothScroll';
-import { Sticky } from 'foundation-sites/js/foundation.sticky';
 import { Toggler } from 'foundation-sites/js/foundation.toggler';
 
 import { Box } from 'foundation-sites/js/foundation.util.box';
@@ -29,14 +27,14 @@ Foundation.plugin(Dropdown, 'Dropdown');
 Foundation.plugin(DropdownMenu, 'DropdownMenu');
 Foundation.plugin(Equalizer, 'Equalizer');
 Foundation.plugin(Magellan, 'Magellan');
-Foundation.plugin(OffCanvas, 'OffCanvas');
+// OffCanvas is replaced by DtUI.drawer (the mobile nav, dt-assets/parts/nav-mobile.php).
 Foundation.plugin(Tabs, 'Tabs');
 Foundation.plugin(ResponsiveAccordionTabs, 'ResponsiveAccordionTabs');
 Foundation.plugin(ResponsiveMenu, 'ResponsiveMenu');
 // Reveal is replaced by DtUI.modal (dt-assets/js/dt-ui), which also provides
 // window.Foundation.Reveal for backward compatibility.
 Foundation.plugin(SmoothScroll, 'SmoothScroll');
-Foundation.plugin(Sticky, 'Sticky');
+// Sticky is replaced by CSS position: sticky (dt-assets/scss/_dt-ui-layout.scss).
 Foundation.plugin(Toggler, 'Toggler');
 
 // Manual utility registration if needed (usually handled by plugins)
