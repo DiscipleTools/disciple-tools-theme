@@ -1,6 +1,28 @@
 // DtUI: styles for the vanilla replacements of Foundation JS plugins.
 // See dt-assets/js/dt-ui/.
 
+// Page scroll lock while a modal is open (overrides Foundation's
+// html.is-reveal-open, which used position: fixed: that reset the scroll
+// position to 0 and pushed the sticky header off-screen). overflow: hidden
+// keeps the scroll position, so sticky elements stay put.
+html.is-reveal-open {
+  position: static;
+  width: auto;
+  overflow: hidden;
+
+  // Keep the scrollbar's space so the page doesn't shift sideways.
+  &.zf-has-scroll {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
+  // Not a scroll container: otherwise the sticky header would stick to
+  // <body> instead of the viewport.
+  body {
+    overflow: visible;
+  }
+}
+
 // Modal (replaces Foundation Reveal).
 // The overlay is a <dialog class="reveal-overlay dt-modal-overlay">, so
 // Foundation's .reveal-overlay and .reveal styles still apply. These rules

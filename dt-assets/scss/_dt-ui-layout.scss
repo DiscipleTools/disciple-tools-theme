@@ -1,0 +1,287 @@
+// DtUI layout: page wrapper, CSS sticky (replaces Foundation Sticky) and the
+// mobile navigation drawer (replaces Foundation OffCanvas).
+
+// WordPress sets this when the admin bar is showing on the front end.
+$dt-sticky-top: var(--wp-admin--admin-bar--height, 0px);
+// Measured by dt-ui/layout.js; the fallbacks are the usual heights.
+$dt-header-height: var(--dt-header-height, 45px);
+$dt-title-bar-height: var(--dt-title-bar-height, 45px);
+// The top nav uses the Sass color, not var(--primary-color): plugins
+// redefine the custom property for their own pages (the dashboard sets it to
+// a dark gray), and the drawer has to match the nav.
+$dt-nav-color: $primary-color;
+
+/* ---------- page wrapper ---------- */
+
+// The Foundation off-canvas wrapper used overflow: hidden, which clipped
+// anything wider than the page but also made position: sticky impossible.
+// overflow-x: clip keeps the clipping without creating a scroll container,
+// so sticky works inside it.
+.dt-page-content {
+  overflow-x: clip;
+}
+
+/* ---------- sticky ---------- */
+
+// Desktop: the header (top nav, plus the record details bar and anything
+// hooked into dt_nav_add_before/after) sticks to the top. The header is the
+// sticky element because CSS sticky only works within the element's parent.
+// Mobile keeps the header in the normal flow, as before.
+// z-index: above the list actions bar, so the header's dropdowns (add new,
+// notifications, ...) open over it.
+@include breakpoint(medium) {
+  header.header {
+    position: sticky;
+    top: $dt-sticky-top;
+    z-index: 10;
+  }
+}
+
+// List page actions bar: sticks right below the header.
+.dt-sticky-list-actions {
+  position: sticky;
+  top: calc(#{$dt-sticky-top} + #{$dt-header-height});
+  z-index: 9;
+}
+
+// Settings page side nav: sticks 4em below the top on medium and up.
+@include breakpoint(medium) {
+  .dt-sticky-settings-nav {
+    position: sticky;
+    top: calc(#{$dt-sticky-top} + 4em);
+    align-self: flex-start;
+  }
+}
+
+/* ---------- drawer (DtUI.drawer) ---------- */
+
+html.dt-drawer-open {
+  overflow: hidden;
+}
+
+dialog.dt-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  width: min(85vw, 20rem);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+
+  &::backdrop {
+    background: rgba($black, 0.45);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+
+  &.is-open::backdrop {
+    opacity: 1;
+  }
+}
+
+.dt-drawer__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: $white;
+  box-shadow: 0 0 1.5rem rgba($black, 0.25);
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+
+  .rtl & {
+    transform: translateX(100%);
+  }
+
+  .dt-drawer.is-open & {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.dt-drawer::backdrop,
+  .dt-drawer__panel {
+    transition: none;
+  }
+}
+
+.dt-drawer__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  // Same height as the title bar beside it, so the two line up.
+  box-sizing: border-box;
+  height: $dt-title-bar-height;
+  padding-block: 0;
+  padding-inline: 0.7rem 0.25rem;
+  background: $dt-nav-color;
+  color: $white;
+}
+
+.dt-drawer__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  color: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba($white, 0.15);
+  }
+}
+
+.dt-drawer__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 0 1rem;
+}
+
+/* ---------- mobile nav content ---------- */
+
+.dt-mobile-nav {
+  $item-color: $black;
+  $muted-color: #555;
+  $hover-background: #f2f2f2;
+
+  .dt-mobile-nav__logo img {
+    display: block;
+    height: 20px;
+  }
+
+  a {
+    color: $item-color;
+  }
+
+  .dt-mobile-nav__profile,
+  .dt-mobile-nav__list a {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.25rem;
+    border-inline-start: 3px solid transparent;
+    line-height: 1.3;
+
+    &:hover,
+    &:focus-visible {
+      background: $hover-background;
+    }
+
+    &[aria-current='page'] {
+      border-inline-start-color: $dt-nav-color;
+      background: rgba($dt-nav-color, 0.08);
+      color: $dt-nav-color;
+      font-weight: 600;
+
+      &:hover,
+      &:focus-visible {
+        background: rgba($dt-nav-color, 0.14);
+      }
+    }
+
+    .mdi {
+      color: $muted-color;
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    // Menu icons are black SVGs (the desktop nav inverts them to white).
+    .dt-mobile-nav__icon {
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      opacity: 0.65;
+    }
+  }
+
+  // The profile link is a card, set apart from the menu below it.
+  .dt-mobile-nav__profile {
+    margin: 0.25rem 0.75rem 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid $light-gray;
+    border-radius: 0.5rem;
+    background: #f7f7f7;
+    font-weight: 600;
+
+    &:hover,
+    &:focus-visible {
+      background: #eee;
+    }
+
+    &[aria-current='page'] {
+      border-color: $dt-nav-color;
+    }
+
+    .dt-mobile-nav__avatar {
+      color: $dt-nav-color;
+      font-size: 2.25rem;
+    }
+
+    .dt-mobile-nav__profile-text {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .dt-mobile-nav__profile-hint {
+      color: $muted-color;
+      font-size: 0.8125rem;
+      font-weight: 400;
+    }
+
+    .dt-mobile-nav__chevron {
+      margin-inline-start: auto;
+
+      .rtl & {
+        transform: scaleX(-1);
+      }
+    }
+  }
+
+  .dt-mobile-nav__list {
+    margin: 0;
+    list-style: none;
+
+    li {
+      margin: 0;
+    }
+  }
+
+  .dt-mobile-nav__submenu {
+    margin: 0 0 0.25rem;
+    list-style: none;
+
+    a {
+      min-height: 2.5rem;
+      padding-inline-start: 2.25rem;
+      color: $muted-color;
+      font-size: 0.9375rem;
+    }
+  }
+
+  .dt-mobile-nav__divider {
+    margin: 0.5rem 1.25rem;
+    border-color: $light-gray;
+  }
+
+  .notification-count-offcanvas {
+    margin-inline-start: auto;
+    top: 0;
+    font-size: 0.8rem;
+  }
+}

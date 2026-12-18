@@ -579,42 +579,6 @@ nav.second-bar {
 }
 
 
-.off-canvas-list {
-    ul {
-        margin-left: 0;
-
-        li {
-            a {
-                border-bottom: 0;
-            }
-        }
-
-        .dropdown {
-            margin-left: 20px;
-        }
-
-        .off-canvas-padding {
-            padding: 0 1rem;
-        }
-    }
-}
-
-#off-canvas {
-    span.title {
-        padding: 2rem 1rem 2rem 0;
-        text-align: center;
-        font-weight: 800;
-        font-size: 1.3rem;
-    }
-
-    ul.is-at-top {
-        padding-top: 10px;
-    }
-    ul.is-at-top li.nav-title div {
-        margin-left: 1rem;
-    }
-}
-
 .menu {
     input {
         margin-left: 1rem;
@@ -626,10 +590,6 @@ nav.second-bar {
 .center-items {
     display: flex;
     align-items: center;
-}
-
-div.sticky-container {
-    z-index: 1;
 }
 
 .title-bar {

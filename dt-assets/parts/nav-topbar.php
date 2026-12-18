@@ -26,9 +26,9 @@ if ( !empty( $custom_logo_url ) ) {
 }
 ?>
 
-<!-- DESKTOP VIEW NAV BAR -->
-<div data-sticky-container class="hide-for-small-only">
-    <div data-sticky class="hide-for-small-only" data-margin-top="0">
+<!-- DESKTOP VIEW NAV BAR (sticks to the top: the whole <header> is position: sticky, see _dt-ui-layout.scss) -->
+<div class="hide-for-small-only">
+    <div class="hide-for-small-only">
 
         <?php // hook for nav header above menu bar
         do_action( 'dt_nav_add_before', true ) ?>
@@ -217,7 +217,7 @@ if ( !empty( $custom_logo_url ) ) {
 
 <!-- MOBILE VIEW TOP LEFT SIDE MENU AREA -->
 <div class="show-for-small-only">
-    <div data-responsive-toggle='top-bar-menu'>
+    <div>
         <?php // hook for nav header above menu bar
         do_action( 'dt_nav_add_before', false ) ?>
 
@@ -225,8 +225,9 @@ if ( !empty( $custom_logo_url ) ) {
             <div class='title-bar-left'>
                 <!-- menu -->
                 <?php if ( !$dt_nav_tabs['admin']['menu']['hidden'] ?? !false ) : ?>
-                    <button class="" type="button" data-open="off-canvas">
-                        <img class="dt-white-icon"
+                    <button class="" type="button" data-open="off-canvas" aria-controls="off-canvas" aria-haspopup="dialog" aria-expanded="false"
+                            aria-label="<?php echo esc_attr( $dt_nav_tabs['admin']['menu']['label'] ?? __( 'Menu', 'disciple_tools' ) ); ?>">
+                        <img class="dt-white-icon" alt=""
                              src="<?php echo esc_url( $dt_nav_tabs['admin']['menu']['icon'] ?? get_template_directory_uri() . '/dt-assets/images/hamburger.svg?v=2' ) ?>">
                     </button>
                 <?php endif; ?>
