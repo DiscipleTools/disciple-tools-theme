@@ -5,22 +5,47 @@
  * over, while delegating everything else to the real Foundation (until each
  * plugin is migrated):
  *
- *   $(document).foundation()          also initializes [data-reveal] modals
- *   $('#modal').foundation('open')     routed to the DtUI Modal
- *   new Foundation.Reveal($el)         returns a DtUI Modal
- *   Foundation.Reveal.defaults         DtUI modal defaults
+ *   $(document).foundation()          also initializes DtUI components
+ *                                     (modals, accordions, accordion menus,
+ *                                     tabs) in the collection
+ *   $('#modal').foundation('open')     routed to the DtUI instance
+ *   $('#menu').foundation('down', $s)  (any method of the instance)
+ *   new Foundation.Reveal($el)         returns the DtUI instance (also
+ *                                     .Accordion, .AccordionMenu, .Tabs,
+ *                                     .ResponsiveAccordionTabs)
+ *   Foundation.Reveal.defaults         DtUI defaults (same for the others)
  *
- * Once Foundation's JS is removed entirely, this file keeps providing a
- * minimal window.Foundation / $.fn.foundation so older plugins don't throw.
+ * Each component registers itself with registerFoundationComponent(). Once
+ * Foundation's JS is removed entirely, this file keeps providing a minimal
+ * window.Foundation / $.fn.foundation so older plugins don't throw.
  */
 
-import {
-  FoundationReveal,
-  ensureModal,
-  getModal,
-  initModals,
-} from './modal.js';
 import { deprecated } from './util.js';
+
+const components = [];
+
+/**
+ * @param {Object} component
+ * @param {string} component.name        label for messages, e.g. 'modal'
+ * @param {string} component.api         replacement API named in deprecation
+ *                                       notices, e.g. 'DtUI.modal.open(el)'
+ * @param {(roots: Array) => void} component.init
+ *   initialize the component's markup inside roots ($(root).foundation())
+ * @param {(element: Element) => Object|null} component.resolve
+ *   return the element's instance (creating it from markup if needed), or
+ *   null if the element isn't this component
+ * @param {Object<string, Function>} [component.constructors]
+ *   legacy constructors to expose on window.Foundation, by name
+ */
+export function registerFoundationComponent(component) {
+  components.push(component);
+  if (component.constructors) {
+    window.Foundation = window.Foundation || {};
+    Object.keys(component.constructors).forEach((name) => {
+      window.Foundation[name] = component.constructors[name];
+    });
+  }
+}
 
 function scopeRoots($collection) {
   return $collection
@@ -28,9 +53,18 @@ function scopeRoots($collection) {
     .map((node) => (node === window ? document : node));
 }
 
+function resolveInstance(element) {
+  for (let i = 0; i < components.length; i++) {
+    const instance = components[i].resolve(element);
+    if (instance) {
+      return { component: components[i], instance: instance };
+    }
+  }
+  return null;
+}
+
 export function installFoundationCompat($) {
   window.Foundation = window.Foundation || {};
-  window.Foundation.Reveal = FoundationReveal;
 
   if (!$ || !$.fn) {
     return;
@@ -40,7 +74,8 @@ export function installFoundationCompat($) {
 
   $.fn.foundation = function foundation(method) {
     if (typeof method === 'undefined') {
-      initModals(scopeRoots(this));
+      const roots = scopeRoots(this);
+      components.forEach((component) => component.init(roots));
       return typeof original === 'function'
         ? original.apply(this, arguments)
         : this;
@@ -51,19 +86,23 @@ export function installFoundationCompat($) {
       let handled = false;
 
       this.each(function () {
-        const modal = getModal(this) || ensureModal(this);
-        if (!modal) {
+        const match = resolveInstance(this);
+        if (!match) {
           return;
         }
         handled = true;
+        const { component, instance } = match;
         deprecated(
-          `foundation:${method}`,
-          `$(el).foundation('${method}') is deprecated for modals; use DtUI.modal.open/close/toggle(el).`,
+          `foundation:${component.name}:${method}`,
+          `$(el).foundation('${method}') is deprecated for ${component.name}s; use ${component.api}.`,
         );
-        if (typeof modal[method] === 'function') {
-          modal[method].apply(modal, args);
+        if (typeof instance[method] === 'function') {
+          instance[method].apply(instance, args);
         } else {
-          console.warn(`[DtUI] Modal has no method "${method}".`);
+          console.warn(
+            `[DtUI] ${component.name} has no method "${method}".`,
+            this,
+          );
         }
       });
 

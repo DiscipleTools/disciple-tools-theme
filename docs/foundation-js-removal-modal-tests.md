@@ -25,7 +25,7 @@ Grouped by page, in the order you'd naturally click through. Each entry: **modal
 
 ## List page: `/contacts`, `/groups` (any post type list)
 
-- [ ] **filter-modal**: **Filter** button (desktop) or the "+ add filter" link in the filter sidebar. Also opens when you **edit a saved custom filter**. Inside, check that switching tabs works (Foundation Tabs is still in use there) and that date-range pickers open and are clickable. `archive-template.php`, `modular-list.js:2121`
+- [ ] **filter-modal**: **Filter** button (desktop) or the "+ add filter" link in the filter sidebar. Also opens when you **edit a saved custom filter**. Inside, check that switching tabs works (DtUI tabs since phase 2) and that date-range pickers open and are clickable. `archive-template.php`, `modular-list.js:2121`
 - [ ] **save-filter-modal**: apply a filter, then click **Save** next to it in the sidebar. `modal-filters.php`, `modular-list.js:1360`
 - [ ] **delete-filter-modal**: trash icon on a saved custom filter. `modal-filters.php`, `modular-list.js:693`
 - [ ] **export_help_text**: the **?** next to "List Exports". Its markup has an inline `style="display: none;"`, which the first shim build didn't override (overlay showed, modal didn't); fixed. `archive-template.php:227`
