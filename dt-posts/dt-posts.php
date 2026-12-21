@@ -86,6 +86,45 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( !empty( $readonly_fields ) ){
             return new WP_Error( __FUNCTION__, 'These fields are read only: ' . implode( ', ', $readonly_fields ), [ 'status' => 403 ] );
         }
+
+        // Files are added by the upload endpoint. A key from elsewhere would give access to another record's file.
+        foreach ( $fields as $field_key => $value ){
+            if ( in_array( $field_settings[$field_key]['type'] ?? '', [ 'file_upload', 'image' ], true ) ){
+                $stored_keys = $post_id ? self::get_storage_keys( get_post_meta( $post_id, $field_key, true ) ) : [];
+                if ( !empty( array_diff( self::get_storage_keys( $value ), $stored_keys ) ) ){
+                    return new WP_Error( __FUNCTION__, "Files can only be added to $field_key by uploading them", [ 'status' => 403 ] );
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * All storage keys in the value of a file or image field.
+     */
+    private static function get_storage_keys( $value ): array {
+        if ( is_string( $value ) ){
+            return $value === '' ? [] : [ $value ];
+        }
+        $keys = [];
+        foreach ( is_array( $value ) ? $value : [] as $name => $item ){
+            if ( is_array( $item ) || is_int( $name ) || in_array( $name, [ 'key', 'thumbnail_key', 'large_thumbnail_key', 'value' ], true ) ){
+                $keys = array_merge( $keys, self::get_storage_keys( $item ) );
+            }
+        }
+        return $keys;
+    }
+
+    /**
+     * Whether the storage endpoints may change this field: a file or image field that isn't readonly.
+     *
+     * @return true|WP_Error
+     */
+    public static function check_storage_field( string $post_type, string $field_key ){
+        $field = self::get_post_field_settings( $post_type )[$field_key] ?? [];
+        if ( !in_array( $field['type'] ?? '', [ 'file_upload', 'image' ], true ) || !empty( $field['readonly'] ) ){
+            return new WP_Error( __FUNCTION__, "Files can't be changed on $field_key", [ 'status' => 403 ] );
+        }
         return true;
     }
 
@@ -1198,6 +1237,9 @@ class DT_Posts extends Disciple_Tools_Posts {
                     }
                 }
             }
+            $posts = array_values( array_filter( $posts, function ( $post ) use ( $post_type ){
+                return self::can_connect_to( $post_type, (int) $post->ID );
+            } ) );
             if ( !empty( $posts ) && sizeof( $posts ) > 2 ){
                 $send_quick_results = true;
             }
@@ -1237,9 +1279,6 @@ class DT_Posts extends Disciple_Tools_Posts {
         //filter out users if requested.
         foreach ( $posts as $post ) {
             if ( isset( $args['include-users'] ) && $args['include-users'] === 'false' && property_exists( $post, 'corresponds_to_user' ) && $post->corresponds_to_user >= 1 ){
-            $posts = array_values( array_filter( $posts, function ( $post ) use ( $post_type ){
-                return self::can_connect_to( $post_type, (int) $post->ID );
-            } ) );
                 continue;
             }
             $compact[] = [

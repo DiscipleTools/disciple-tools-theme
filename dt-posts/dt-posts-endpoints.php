@@ -937,6 +937,10 @@ class Disciple_Tools_Posts_Endpoints {
         $meta_key_value = '';
         switch ( $upload_type ) {
             case 'post':
+                $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+                if ( is_wp_error( $is_allowed ) ) {
+                    return $is_allowed;
+                }
                 // To avoid a buildup of stale object storage keys, reuse existing keys for single file.
                 // For multi-file, get existing array or initialize empty array.
                 if ( $is_multi_file ) {
@@ -1229,6 +1233,11 @@ class Disciple_Tools_Posts_Endpoints {
         $meta_key  = sanitize_text_field( wp_unslash( $params['meta_key'] ) );
         $file_key_to_delete = sanitize_text_field( wp_unslash( $params['file_key'] ) );
 
+        $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+        if ( is_wp_error( $is_allowed ) ) {
+            return $is_allowed;
+        }
+
         // Fetch existing meta key value (should be an array for multi-file fields).
         $meta_key_value = get_post_meta( $post_id, $meta_key, true );
 
@@ -1379,6 +1388,11 @@ class Disciple_Tools_Posts_Endpoints {
         $meta_key  = sanitize_text_field( wp_unslash( $params['meta_key'] ) );
         $file_key_to_rename = sanitize_text_field( wp_unslash( $params['file_key'] ) );
         $new_name = trim( sanitize_file_name( wp_unslash( $params['new_name'] ) ) );
+
+        $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+        if ( is_wp_error( $is_allowed ) ) {
+            return $is_allowed;
+        }
 
         if ( empty( $new_name ) ) {
             return [
@@ -1573,6 +1587,11 @@ class Disciple_Tools_Posts_Endpoints {
         $post_type = $params['post_type'];
         $post_id = $params['id'];
         $meta_key = $params['meta_key'];
+
+        $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+        if ( is_wp_error( $is_allowed ) ) {
+            return $is_allowed;
+        }
 
         // Fetch existing meta key value.
         $meta_key_value = get_post_meta( $post_id, $meta_key, true );
