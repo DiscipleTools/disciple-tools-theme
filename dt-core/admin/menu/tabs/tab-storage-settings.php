@@ -23,8 +23,15 @@ class DT_Storage_API_Admin_Settings {
 
 
 
+    /**
+     * The connection to show in the form. The network's connection details are never shown to a site.
+     */
+    private static function get_form_settings(): array {
+        return DT_Storage_API::uses_network_connection() ? [] : DT_Storage_API::get_settings();
+    }
+
     private static function process_form_and_get_current(){
-        $current = DT_Storage_API::get_settings();
+        $current = self::get_form_settings();
         if ( isset( $_POST['dt_storage_settings_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['dt_storage_settings_nonce'] ) ), 'dt_storage_settings' ) ) {
 
             $post = dt_recursive_sanitize_array( $_POST );
@@ -39,6 +46,11 @@ class DT_Storage_API_Admin_Settings {
                 'bucket' => $post['bucket'] ?? '',
                 'endpoint' => $post['endpoint'] ?? '',
             ];
+            $is_incomplete = empty( $details['access_key'] ) || empty( $details['secret_access_key'] ) || empty( $details['bucket'] );
+            if ( DT_Storage_API::uses_network_connection() && $is_incomplete ) {
+                echo '<div class="error"><p>' . esc_html__( 'Not saved. To use your own storage, enter the access key, secret and bucket.', 'disciple_tools' ) . '</p></div>';
+                return $current;
+            }
             if ( empty( $id ) ) {
                 $id = substr( md5( maybe_serialize( $details ) ), 0, 12 );
             }
@@ -47,10 +59,15 @@ class DT_Storage_API_Admin_Settings {
             update_option( 'dt_storage_connection', $obj );
             echo '<div class="updated"><p>' . esc_html__( 'Saved.', 'disciple_tools' ) . '</p></div>';
         }
-        return DT_Storage_API::get_settings();
+        return self::get_form_settings();
     }
 
     private static function render_form( $current ){
+        if ( DT_Storage_API::uses_network_connection() ) {
+            ?>
+            <p><strong><?php esc_html_e( 'Using network storage.', 'disciple_tools' ); ?></strong> <?php esc_html_e( 'To use your own storage for this site, fill in the form below.', 'disciple_tools' ); ?></p>
+            <?php
+        }
         ?>
         <form method="post">
             <?php wp_nonce_field( 'dt_storage_settings', 'dt_storage_settings_nonce' ); ?>
@@ -78,7 +95,7 @@ class DT_Storage_API_Admin_Settings {
                 </tr>
                 <tr>
                     <td><strong><?php esc_html_e( 'Secret', 'disciple_tools' ); ?></strong></td>
-                    <td><input type="password" name="secret_access_key" value="<?php echo esc_attr( $current['secret_access_key'] ? '********' : '' ); ?>" class="regular-text" /></td>
+                    <td><input type="password" name="secret_access_key" value="<?php echo esc_attr( !empty( $current['secret_access_key'] ) ? '********' : '' ); ?>" class="regular-text" /></td>
                 </tr>
                 <tr>
                     <td><strong><?php esc_html_e( 'Region', 'disciple_tools' ); ?></strong></td>

@@ -48,11 +48,24 @@ class DT_Storage_API {
         ];
     }
 
+    private static function is_connection_blank( $connection ): bool {
+        return empty( $connection ) || ( empty( $connection['access_key'] ) && empty( $connection['secret_access_key'] ) && empty( $connection['region'] ) && empty( $connection['bucket'] ) && empty( $connection['endpoint'] ) );
+    }
+
+    /**
+     * Whether this site has no storage connection of its own and uses the one set for the whole network.
+     */
+    public static function uses_network_connection(): bool {
+        return is_multisite()
+            && self::is_connection_blank( get_option( 'dt_storage_connection', [] ) )
+            && !self::is_connection_blank( get_site_option( 'dt_storage_multisite_connection', [] ) );
+    }
+
     public static function get_settings(): array {
         // New single-connection flat format
         $connection = get_option( 'dt_storage_connection', [] );
 
-        if ( is_multisite() && ( empty( $connection ) || ( empty( $connection['access_key'] ) && empty( $connection['secret_access_key'] ) && empty( $connection['region'] ) && empty( $connection['bucket'] ) && empty( $connection['endpoint'] ) ) ) ) {
+        if ( is_multisite() && self::is_connection_blank( $connection ) ) {
             $connection = get_site_option( 'dt_storage_multisite_connection', [] );
             if ( !empty( $connection ) ) {
                 $connection = $connection;
