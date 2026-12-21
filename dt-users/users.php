@@ -852,11 +852,14 @@ class Disciple_Tools_Users
         if ( !$user ){
             return new WP_Error( 'user_id', 'User does not exist', [ 'status' => 400 ] );
         }
-        if ( isset( $body['user_status'] ) ) {
-            return update_user_option( $user->ID, 'user_status', $body['user_status'] );
-        }
-        if ( isset( $body['workload_status'] ) ) {
-            return update_user_option( $user->ID, 'workload_status', $body['workload_status'] );
+        foreach ( [ 'user_status', 'workload_status' ] as $status_key ) {
+            if ( isset( $body[ $status_key ] ) ) {
+                $status_options = self::get_users_fields()[ $status_key ]['options'] ?? [];
+                if ( !is_string( $body[ $status_key ] ) || !isset( $status_options[ $body[ $status_key ] ] ) ) {
+                    return new WP_Error( __METHOD__, 'Invalid ' . $status_key, [ 'status' => 400 ] );
+                }
+                return update_user_option( $user->ID, $status_key, $body[ $status_key ] );
+            }
         }
         if ( !empty( $body['add_location'] ) ){
             return self::add_user_location( $body['add_location'], $user->ID );
