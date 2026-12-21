@@ -1614,6 +1614,9 @@ class Disciple_Tools_Posts
         }
         global $wpdb;
         $fields = DT_Posts::get_post_field_settings( $post_type );
+        if ( !isset( $fields[$field]['type'] ) || !in_array( $fields[$field]['type'], [ 'multi_select', 'tags' ], true ) ){
+            return new WP_Error( __FUNCTION__, 'Field must be a multi_select or tags field of: ' . $post_type, [ 'status' => 400 ] );
+        }
         if ( isset( $fields[$field]['private'] ) && $fields[$field]['private'] === true ){
             $options = $wpdb->get_col( $wpdb->prepare("
                 SELECT DISTINCT pm.meta_value
@@ -1622,10 +1625,11 @@ class Disciple_Tools_Posts
                 WHERE pm.meta_key = %s
                 AND pm.meta_value LIKE %s
                 AND $wpdb->posts.post_status = 'publish'
+                AND $wpdb->posts.post_type = %s
                 AND pm.user_id = %s
                 ORDER BY pm.meta_value ASC
                 LIMIT %d
-            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', esc_sql( get_current_user_id() ), esc_sql( $limit ) ) );
+            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', $post_type, esc_sql( get_current_user_id() ), esc_sql( $limit ) ) );
         } else {
             $options = $wpdb->get_col( $wpdb->prepare("
                 SELECT DISTINCT $wpdb->postmeta.meta_value FROM $wpdb->postmeta
@@ -1633,9 +1637,10 @@ class Disciple_Tools_Posts
                 WHERE $wpdb->postmeta.meta_key = %s
                 AND $wpdb->postmeta.meta_value LIKE %s
                 AND $wpdb->posts.post_status = 'publish'
+                AND $wpdb->posts.post_type = %s
                 ORDER BY $wpdb->postmeta.meta_value ASC
                 LIMIT %d
-            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', esc_sql( $limit ) ) );
+            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', $post_type, esc_sql( $limit ) ) );
         }
 
         return $options;
