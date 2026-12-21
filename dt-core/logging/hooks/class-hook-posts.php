@@ -128,6 +128,10 @@ class Disciple_Tools_Hook_Posts extends Disciple_Tools_Hook_Base {
         if ( strpos( $meta_key, '_magic_key' ) !== false ) {
             return;
         }
+        // neither are the secrets of a site link
+        if ( $parent_post['post_type'] === 'site_link_system' && in_array( $meta_key, [ 'token', 'site_key', 'dev_key' ], true ) ) {
+            return;
+        }
         if ( $parent_post['post_status'] === 'auto-draft' ) {
             return;
         }

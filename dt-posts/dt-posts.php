@@ -1750,7 +1750,10 @@ class DT_Posts extends Disciple_Tools_Posts {
                         $a->gravatar = get_avatar_url( $user->ID, [ 'size' => '16', 'scheme' => 'https' ] );
                     }
                 } else if ( isset( $a->user_caps ) && strpos( $a->user_caps, 'site_link:' ) === 0 ){
-                    $a->name = get_the_title( (int) substr( $a->user_caps, strlen( 'site_link:' ) ) );
+                    $site_link_id = (int) substr( $a->user_caps, strlen( 'site_link:' ) );
+                    if ( $site_link_id && get_post_type( $site_link_id ) === 'site_link_system' ){
+                        $a->name = get_the_title( $site_link_id );
+                    }
                 } else if ( isset( $a->user_caps ) && strlen( $a->user_caps ) === 32 ){
                     //get site-link name
                     $site_link = Site_Link_System::get_post_id_by_site_key( $a->user_caps );
@@ -1879,7 +1882,7 @@ class DT_Posts extends Disciple_Tools_Posts {
     private static function redact_activity_site_key( $activity ) {
         if ( !empty( $activity->user_caps ) ){
             $site_link_id = Site_Link_System::get_post_id_by_site_key( $activity->user_caps );
-            if ( $site_link_id ){
+            if ( $site_link_id || preg_match( '/^[a-f0-9]{32}$/', $activity->user_caps ) ){
                 $activity->user_caps = 'site_link:' . (int) $site_link_id;
             }
         }
