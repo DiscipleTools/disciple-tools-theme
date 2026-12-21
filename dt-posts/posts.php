@@ -2393,8 +2393,24 @@ class Disciple_Tools_Posts
                 return new WP_Error( __FUNCTION__, 'missing values field on: ' . $field_key, [ 'status' => 400 ] );
             }
 
-            // Handle force_values: true - delete all existing links for this field
-            if ( isset( $field['force_values'] ) && $field['force_values'] === true ) {
+            // Handle force_values: true - delete existing links for this field, except those sent back with their meta_id
+            $is_forced = isset( $field['force_values'] ) && $field['force_values'] === true;
+            if ( $is_forced ) {
+                $kept_ids = [];
+                foreach ( $field['values'] as $value ) {
+                    if ( !empty( $value['meta_id'] ) && empty( $value['delete'] ) ) {
+                        $kept_ids[] = (int) $value['meta_id'];
+                    }
+                }
+                if ( empty( $field_settings[ $field_key ]['private'] ) ) {
+                    foreach ( $kept_ids as $kept_id ) {
+                        if ( !self::link_meta_id_belongs_to_field( $kept_id, $post_id, $field_key ) ) {
+                            return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
+                        }
+                    }
+                }
+                $kept_ids_sql = dt_array_to_sql( $kept_ids ?: [ -1 ], true );
+
                 // Get all link types for this field
                 $link_types = isset( $field_settings[ $field_key ]['default'] ) ? array_keys( $field_settings[ $field_key ]['default'] ) : [];
 
@@ -2422,6 +2438,7 @@ class Disciple_Tools_Posts
                             WHERE post_id = %d
                             AND user_id = %d
                             AND meta_key IN ( $meta_keys_sql )
+                            AND id NOT IN ( $kept_ids_sql )
                         ", $post_id, $current_user_id ) );
                         // phpcs:enable
 
@@ -2437,6 +2454,7 @@ class Disciple_Tools_Posts
                             DELETE FROM $wpdb->postmeta
                             WHERE post_id = %d
                             AND meta_key IN ( $meta_keys_sql )
+                            AND meta_id NOT IN ( $kept_ids_sql )
                         ", $post_id ) );
                         // phpcs:enable
 
@@ -2455,6 +2473,9 @@ class Disciple_Tools_Posts
 
             foreach ( $field['values'] as $value ) {
                 if ( isset( $value['delete'] ) && $value['delete'] === true ) {
+                    if ( $is_forced ) {
+                        continue;
+                    }
                     if ( isset( $field_settings[ $field_key ] ) && isset( $field_settings[$field_key]['private'] ) && $field_settings[$field_key]['private'] ) {
                         if ( !$current_user_id ){
                             return new WP_Error( __FUNCTION__, 'Cannot update post_user_meta fields for no user.', [ 'status' => 400 ] );
@@ -2471,6 +2492,9 @@ class Disciple_Tools_Posts
                             return new WP_Error( __FUNCTION__, 'Something wrong deleting post user meta on field: ' . $field_key, [ 'status' => 500 ] );
                         }
                     } else {
+                        if ( !get_metadata_by_mid( 'post', $value['meta_id'] ) ) {
+                            continue;
+                        }
                         if ( !self::link_meta_id_belongs_to_field( $value['meta_id'], $post_id, $field_key ) ) {
                             return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
                         }
@@ -2486,7 +2510,7 @@ class Disciple_Tools_Posts
                                 }
                                 $update = [];
                                 $update = $wpdb->update( $wpdb->dt_post_user_meta, [ 'meta_value' => $value['value'] ], [ 'id' => $value['meta_id'], 'post_id' => $post_id, 'user_id' => $current_user_id ] );
-                                if ( !$update ) {
+                                if ( $update === false ) {
                                     return new WP_Error( __FUNCTION__, 'Something wrong on field: ' . $field_key, [ 'status' => 500 ] );
                                 }
                             } else {
