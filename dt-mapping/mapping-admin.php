@@ -1200,7 +1200,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                       <?php if ( $disabled ) : ?>
                           <p><strong>All lower levels are already installed</strong></p>
                       <?php else : ?>
-                        <p><a class="button" id="upgrade_button" href="<?php echo esc_url( trailingslashit( admin_url() ) ) ?>admin.php?page=<?php echo esc_attr( $this->token ) ?>&tab=levels&loop=true" disabled="true">Upgrade Away!</a></p>
+                        <p><a class="button" id="upgrade_button" href="<?php echo esc_url( trailingslashit( admin_url() ) ) ?>admin.php?page=<?php echo esc_attr( $this->token ) ?>&tab=levels&loop=true&start_nonce=<?php echo esc_attr( wp_create_nonce( 'dt_levels_upgrade' ) ) ?>" disabled="true">Upgrade Away!</a></p>
                         <p id="show_message">LEAVE THIS PAGE OPEN UNTIL YOU SEE "FINISHED"</p>
                       <?php endif; ?>
                     </th>
@@ -1220,7 +1220,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                     <?php
                 }
                 /* Start loop & add spinner */
-                if ( isset( $_GET['loop'] ) && ! isset( $_GET['step'] ) ) {
+                if ( isset( $_GET['loop'], $_GET['start_nonce'] ) && ! isset( $_GET['step'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['start_nonce'] ) ), 'dt_levels_upgrade' ) ) {
                     ?>
                     <tr>
                         <td><img src="<?php echo esc_url( get_theme_file_uri() ) ?>/spinner.svg" width="30px" alt="spinner" /></td>
