@@ -799,6 +799,9 @@ class Disciple_Tools_Posts_Endpoints {
 
     public function get_following( WP_REST_Request $request ) {
         $url_params = $request->get_url_params();
+        if ( !DT_Posts::can_view( $url_params['post_type'], (int) $url_params['id'] ) ){
+            return new WP_Error( __FUNCTION__, 'No permissions to read: ' . $url_params['post_type'], [ 'status' => 403 ] );
+        }
         return DT_Posts::get_users_following_post( $url_params['post_type'], $url_params['id'] );
     }
 
