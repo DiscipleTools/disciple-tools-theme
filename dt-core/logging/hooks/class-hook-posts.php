@@ -124,6 +124,10 @@ class Disciple_Tools_Hook_Posts extends Disciple_Tools_Hook_Base {
         if ( in_array( $meta_key, $ignore_fields ) ) {
             return;
         }
+        // magic link keys are credentials and are never logged
+        if ( strpos( $meta_key, '_magic_key' ) !== false ) {
+            return;
+        }
         if ( $parent_post['post_status'] === 'auto-draft' ) {
             return;
         }

@@ -1027,9 +1027,6 @@ class Disciple_Tools_Users
         $contact = self::get_contact_for_user( $user_id );
 
         if ( $value === '' || $value === false || $value === '0' ){
-            if ( isset( $contact ) ) {
-                update_post_meta( $contact, $preference_key, $hash );
-            }
             $status = update_user_option( $user_id, $preference_key, $hash );
             $action = $hash;
         } else {

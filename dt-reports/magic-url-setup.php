@@ -54,9 +54,10 @@ class DT_Magic_URL_Setup {
                     } elseif ( ( isset( $record['type']['key'] ) && $record['type']['key'] === 'user' ) && isset( $app_value['post_type'] ) && ( $app_value['post_type'] === 'user' ) && current_user_can( 'manage_dt' ) ) {
 
                         // Ensure record has a corresponding user id; which has a valid key already set.
-                        $meta_key_value = get_user_option( $app_value['meta_key'], $record['corresponds_to_user'] );
-                        if ( !empty( $meta_key_value ) && isset( $record[$app_value['meta_key']] ) && $record[$app_value['meta_key']] === $meta_key_value ) {
-                            $this->add_app_row( $record, $app_value );
+                        $app_user_id = (int) ( $record['corresponds_to_user'] ?? 0 );
+                        $meta_key_value = $app_user_id ? get_user_option( $app_value['meta_key'], $app_user_id ) : '';
+                        if ( !empty( $meta_key_value ) ) {
+                            $this->add_app_row( $record, $app_value, true, $meta_key_value );
                         } else {
                             $this->add_app_row( $record, $app_value, false );
                         }
@@ -647,16 +648,19 @@ Thanks!', 'disciple_tools' );
      * @param $post
      * @param $app
      * @param $enabled
+     * @param $user_app_key string|null The key of a user app, which is stored on the user.
      * @return void
      */
-    private function add_app_row( $post, $app, $enabled = true ) {
+    private function add_app_row( $post, $app, $enabled = true, $user_app_key = null ) {
         if ( !isset( $app['meta_key'], $app['label'], $app['type'], $app['root'] ) ){
             return;
         }
 
         $app_url_base = trailingslashit( trailingslashit( site_url() ) . $app['url_base'] );
         $meta_key = $app['meta_key'];
-        if ( !is_wp_error( $post ) && isset( $post[$meta_key] ) ){
+        if ( isset( $app['post_type'] ) && $app['post_type'] === 'user' ){
+            $key = (string) $user_app_key;
+        } elseif ( !is_wp_error( $post ) && isset( $post[$meta_key] ) ){
             $key = $post[$meta_key];
         } else {
             $key = dt_create_unique_key();
