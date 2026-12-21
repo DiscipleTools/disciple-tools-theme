@@ -359,11 +359,14 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
 
                 switch ( $type ) {
                     case 'grid_meta_id':
-                        $postmeta_id_location_grid = $wpdb->get_var( $wpdb->prepare( "SELECT postmeta_id_location_grid FROM $wpdb->dt_location_grid_meta WHERE grid_meta_id = %d", $grid_meta_id ) );
+                        $postmeta_id_location_grid = $wpdb->get_var( $wpdb->prepare( "SELECT postmeta_id_location_grid FROM $wpdb->dt_location_grid_meta WHERE grid_meta_id = %d AND post_id = %d AND post_type = 'users'", $grid_meta_id, $user_id ) );
 
-                        delete_metadata_by_mid( 'user', $postmeta_id_location_grid );
+                        if ( $postmeta_id_location_grid ) {
+                            delete_metadata_by_mid( 'user', $postmeta_id_location_grid );
+                        }
                         $wpdb->delete($wpdb->dt_location_grid_meta, [
                             'post_id' => $user_id,
+                            'post_type' => 'users',
                             'grid_meta_id' => $grid_meta_id
                         ]);
                         $wpdb->delete($wpdb->usermeta, [
