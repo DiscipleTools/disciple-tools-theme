@@ -51,7 +51,7 @@ class Disciple_Tools_Users
     }
 
     public static function current_user_can_upgrade_users(){
-        return current_user_can( 'list_users' ) || current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
+        return current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
     }
 
     /**
