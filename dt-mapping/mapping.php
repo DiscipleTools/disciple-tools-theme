@@ -430,7 +430,7 @@ if ( ! class_exists( 'DT_Mapping_Module' ) ) {
         }
 
         public function modify_location_endpoint( WP_REST_Request $request ) {
-            if ( ! $this->permissions ) {
+            if ( ! $this->permissions || ! current_user_can( 'manage_dt' ) ) {
                 return new WP_Error( 'permissions', 'No permissions for the action.', [ 'status' => 401 ] );
             }
 
@@ -440,7 +440,7 @@ if ( ! class_exists( 'DT_Mapping_Module' ) ) {
         }
 
         public function delete_sublocation( WP_REST_Request $request ) {
-            if ( ! $this->permissions ) {
+            if ( ! $this->permissions || ! current_user_can( 'manage_dt' ) ) {
                 return new WP_Error( 'permissions', 'No permissions for the action.', [ 'status' => 401 ] );
             }
 
