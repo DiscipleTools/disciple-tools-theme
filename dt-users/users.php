@@ -1013,6 +1013,18 @@ class Disciple_Tools_Users
     }
 
     /**
+     * Whether a key can be switched on and off for a user: a registered user or contact app, or a key a plugin declares.
+     */
+    public static function is_user_app_key( $app_key ): bool {
+        if ( !is_string( $app_key ) ) {
+            return false;
+        }
+        $registered_post_type = DT_Magic_URL::registered_types_static( true )[$app_key]['post_type'] ?? '';
+        $declared_keys = apply_filters( 'dt_user_app_keys', [ 'personal_migration_app_export' ] );
+        return in_array( $registered_post_type, [ 'user', 'contacts' ], true ) || in_array( $app_key, $declared_keys, true );
+    }
+
+    /**
      * Magic link user app switch
      *
      * @param int $user_id
@@ -1026,14 +1038,29 @@ class Disciple_Tools_Users
 
         $contact = self::get_contact_for_user( $user_id );
 
+        // Links to contact apps are looked up on the contact, so the key is kept there too.
+        $is_contact_app = ( DT_Magic_URL::registered_types_static( true )[$preference_key]['post_type'] ?? '' ) === 'contacts';
+        if ( $is_contact_app ) {
+            if ( empty( $contact ) || get_post_type( $contact ) !== 'contacts' ) {
+                return [
+                    'status'  => false,
+                    'message' => 'This user has no contact record.'
+                ];
+            }
+            $value = $value ?: get_post_meta( $contact, $preference_key, true );
+        }
+
         if ( $value === '' || $value === false || $value === '0' ){
             $status = update_user_option( $user_id, $preference_key, $hash );
+            if ( $is_contact_app ) {
+                update_post_meta( $contact, $preference_key, $hash );
+            }
             $action = $hash;
         } else {
             if ( isset( $contact ) ) {
                 delete_post_meta( $contact, $preference_key );
             }
-            $status = delete_user_option( $user_id, $preference_key );
+            $status = delete_user_option( $user_id, $preference_key ) || $is_contact_app;
             $action = 'removed';
         }
 
