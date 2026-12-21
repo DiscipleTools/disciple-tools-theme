@@ -14,7 +14,7 @@ class Disciple_Tools_Migration_0059 extends Disciple_Tools_Migration {
         }
 
         $custom_field_options = dt_get_option( 'dt_field_customizations' );
-        $existing = isset( $custom_field_options['contacts']['twitter'] ) ? $custom_field_options['contacts']['twitter'] : [];
+        $existing = $custom_field_options['contacts']['contact_twitter'] ?? $custom_field_options['contacts']['twitter'] ?? [];
 
         //if already disabled then skip
         if ( isset( $existing['enabled'] ) && $existing['enabled'] === false ) {
