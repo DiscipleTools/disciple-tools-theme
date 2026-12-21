@@ -981,6 +981,20 @@ class Disciple_Tools_Users
     }
 
     /**
+     * Whether a user may toggle this user meta key: a notification channel, following all records, or a key a plugin declares.
+     */
+    public static function is_preference_key( $key ): bool {
+        $keys = [ 'dt_follow_all' ];
+        $notifications = dt_get_site_notification_defaults();
+        foreach ( array_keys( $notifications['types'] ?? [] ) as $type ) {
+            foreach ( array_keys( $notifications['channels'] ?? [] ) as $channel ) {
+                $keys[] = $type . '_' . $channel;
+            }
+        }
+        return in_array( $key, apply_filters( 'dt_user_preference_keys', $keys ), true );
+    }
+
+    /**
      * Switch user preference for notifications and availability meta fields.
      *
      * @param int $user_id

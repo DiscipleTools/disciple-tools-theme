@@ -155,6 +155,9 @@ class Disciple_Tools_Users_Endpoints
         $params = $request->get_params();
         $user_id = get_current_user_id();
         if ( isset( $params['preference_key'] ) && $user_id ) {
+            if ( !Disciple_Tools_Users::is_preference_key( $params['preference_key'] ) ) {
+                return new WP_Error( 'preference_error', 'Unknown preference', [ 'status' => 400 ] );
+            }
             $result = Disciple_Tools_Users::switch_preference( $user_id, $params['preference_key'], $params['type'] ?? null );
             if ( $result['status'] ) {
                 return $result['response'];
