@@ -1524,6 +1524,10 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( !self::can_update( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
         }
+        $comment = get_comment( $comment_id );
+        if ( !$comment || (int) $comment->comment_post_ID !== $post_id || strpos( $reaction, 'reaction_' ) !== 0 ){
+            return new WP_Error( __FUNCTION__, 'Comment or reaction not found', [ 'status' => 404 ] );
+        }
         $user_id = get_current_user_id();
         // If the reaction exists for this user, then delete it
         $reactions = get_comment_meta( $comment_id, $reaction );

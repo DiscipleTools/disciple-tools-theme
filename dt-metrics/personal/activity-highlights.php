@@ -534,7 +534,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 $reaction_key = str_replace( 'reaction_', '', $row['reaction_type'] );
                 $reaction = isset( $reaction_options[$reaction_key] ) ? $reaction_options[$reaction_key] : null;
 
-                if ( !$reaction ) { continue; }
+                if ( !$reaction || !DT_Posts::can_view( $row['post_type'], (int) $row['ID'] ) ) { continue; }
 
                 $reaction['key'] = $reaction_key;
 
