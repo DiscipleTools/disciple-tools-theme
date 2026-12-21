@@ -29,8 +29,10 @@ $dt-nav-color: $primary-color;
 // Mobile keeps the header in the normal flow, as before.
 // z-index: above the list actions bar, so the header's dropdowns (add new,
 // notifications, ...) open over it.
+// Only the main header: header.php also uses header.header for the
+// <noscript> and outdated-browser notices, which must not stick.
 @include breakpoint(medium) {
-  header.header {
+  .dt-page-content > header.header {
     position: sticky;
     top: $dt-sticky-top;
     z-index: 10;
@@ -44,11 +46,12 @@ $dt-nav-color: $primary-color;
   z-index: 9;
 }
 
-// Settings page side nav: sticks 4em below the top on medium and up.
+// Settings page side nav: sticks a little below the header on medium and up
+// (the header's measured height, so a taller header doesn't cover it).
 @include breakpoint(medium) {
   .dt-sticky-settings-nav {
     position: sticky;
-    top: calc(#{$dt-sticky-top} + 4em);
+    top: calc(#{$dt-sticky-top} + #{$dt-header-height} + 1rem);
     align-self: flex-start;
   }
 }

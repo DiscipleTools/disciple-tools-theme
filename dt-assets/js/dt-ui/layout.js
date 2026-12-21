@@ -4,7 +4,8 @@
  *
  *   --dt-header-height     header.header (top nav plus anything hooked into
  *                          dt_nav_add_before / dt_nav_add_after). The list
- *                          page actions bar sticks right below it.
+ *                          page actions bar and the settings side nav stick
+ *                          below it.
  *   --dt-title-bar-height  the small-screen title bar. The mobile nav
  *                          drawer's header matches it.
  *
@@ -30,11 +31,13 @@ function trackHeight(element, property) {
 }
 
 export function initLayout() {
-  const header = document.querySelector('header.header');
+  const header = document.querySelector('.dt-page-content > header.header');
   if (header) {
     trackHeight(header, '--dt-header-height');
   }
-  const titleBar = document.querySelector('header.header .title-bar');
+  const titleBar = document.querySelector(
+    '.dt-page-content > header.header .title-bar',
+  );
   if (titleBar) {
     trackHeight(titleBar, '--dt-title-bar-height');
   }
