@@ -418,6 +418,9 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( $check_permissions && !self::can_update( $post_type, $post_id ) ){
             return new WP_Error( __FUNCTION__, "You do not have permission to update $post_type with ID $post_id", [ 'status' => 403 ] );
         }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
+        }
         //check to see if we want to update this record.
         $continue = apply_filters( 'dt_update_post_check_proceed', true, $fields, $post_type );
         if ( is_wp_error( $continue ) ){
@@ -630,6 +633,9 @@ class DT_Posts extends Disciple_Tools_Posts {
 
         if ( $check_permissions && !self::can_view( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, "No permissions to read $post_type with ID $post_id", [ 'status' => 403 ] );
+        }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
         }
         //warning about calling get_post() too soon
         if ( defined( 'WP_DEBUG' ) && WP_DEBUG ){
@@ -1344,6 +1350,9 @@ class DT_Posts extends Disciple_Tools_Posts {
     public static function add_post_comment( string $post_type, int $post_id, string $comment_html, string $type = 'comment', array $args = [], bool $check_permissions = true, $silent = false ) {
         if ( $check_permissions && !self::can_update( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
+        }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
         }
 
         // If present, ensure specified date format is correct

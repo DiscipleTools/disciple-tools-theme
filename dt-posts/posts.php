@@ -1763,6 +1763,9 @@ class Disciple_Tools_Posts
         if ( $check_permissions && !self::can_delete( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
         }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
+        }
 
         global $wpdb;
 
