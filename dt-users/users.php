@@ -871,6 +871,9 @@ class Disciple_Tools_Users
             return self::remove_date_availability( $body['remove_unavailability'], $user->ID );
         }
         if ( isset( $body['save_roles'] ) ){
+            if ( !self::current_user_can_upgrade_users() ){
+                return new WP_Error( __METHOD__, 'Missing Permissions', [ 'status' => 403 ] );
+            }
             return self::save_user_roles( $user_id, $body['save_roles'] );
         }
         if ( isset( $body['allowed_sources'] ) ){
