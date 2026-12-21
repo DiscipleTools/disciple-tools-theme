@@ -629,7 +629,7 @@ jQuery(document).ready(function ($) {
           '<span class="field-icon-wrapper">' +
           (icon.trim().toLowerCase().startsWith('mdi')
             ? `<i class="${dt_shared.escape(icon)} dt-icon lightgray" style="font-size: 20px;"></i>`
-            : `<img src="${icon}" class="dt-icon lightgray">`) +
+            : `<img src="${dt_shared.escape(icon)}" class="dt-icon lightgray">`) +
           '</span>';
       }
 
@@ -701,7 +701,7 @@ jQuery(document).ready(function ($) {
       if (['connection', 'tags'].indexOf(field['type']) > -1) {
         tile_html += `
             <div class="typeahead-container">
-                <input class="typeahead-input" placeholder="Search ${field['name']}">
+                <input class="typeahead-input" placeholder="Search ${dt_shared.escape(field['name'])}">
                 <button class="typeahead-button">
                     <img src="${window.field_settings.template_dir}/dt-assets/images/add-contact.svg">
                 </button>
@@ -725,14 +725,14 @@ jQuery(document).ready(function ($) {
             multi_select_icon_html =
               '<span class="field-icon-wrapper">' +
               (multi_icon.trim().toLowerCase().startsWith('mdi')
-                ? `<i class="${multi_icon} dt-icon lightgray" style="font-size: 20px;"></i>`
-                : `<img src="${multi_icon}" class="dt-icon lightgray">`) +
+                ? `<i class="${dt_shared.escape(multi_icon)} dt-icon lightgray" style="font-size: 20px;"></i>`
+                : `<img src="${dt_shared.escape(multi_icon)}" class="dt-icon lightgray">`) +
               '</span>';
           }
           tile_html += `
               <button>
                   ${multi_select_icon_html}
-                  ${f['label']}
+                  ${dt_shared.escape(f['label'])}
               </button>
           `;
         });
@@ -759,7 +759,7 @@ jQuery(document).ready(function ($) {
         }
         tile_html += `<select class="select-field ${color_select}" style="width: 100%;">`;
         $.each(field['default'], function (k, f) {
-          tile_html += `<option>${f['label']}</option>`;
+          tile_html += `<option>${dt_shared.escape(f['label'])}</option>`;
         });
         tile_html += `</select>`;
       }
@@ -986,7 +986,7 @@ jQuery(document).ready(function ($) {
         let modal_html_content = `
           <tr>
               <th colspan="2">
-                  <h3 class="modal-box-title">Edit '${data['label']}' Tile</h3>
+                  <h3 class="modal-box-title">Edit '${dt_shared.escape(data['label'])}' Tile</h3>
               </th>
           </tr>
           <tr>
@@ -1003,7 +1003,7 @@ jQuery(document).ready(function ($) {
               </td>
               <td>
                   <div class="input-group">
-                      <input name="edit-tile-label" id="edit-tile-label-${tile_key}" type="text" value="${data['label']}" required>
+                      <input name="edit-tile-label" id="edit-tile-label-${tile_key}" type="text" value="${dt_shared.escape(data['label'])}" required>
                       <button class="button expand_translations" name="translate-label-button" data-translation-type="tile-label" data-post-type="${post_type}" data-tile-key="${tile_key}">
                           <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                           (${translations_count})
@@ -1017,7 +1017,7 @@ jQuery(document).ready(function ($) {
               </td>
               <td>
                   <div class="input-group">
-                      <input name="edit-tile-description" id="edit-tile-description-${tile_key}" type="text" value="${tile_description}">
+                      <input name="edit-tile-description" id="edit-tile-description-${tile_key}" type="text" value="${dt_shared.escape(tile_description)}">
                       <button class="button expand_translations" name="translate-description-button" data-translation-type="tile-description" data-post-type="${post_type}" data-tile-key="${tile_key}">
                           <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                           (${description_translations_count})
@@ -1409,9 +1409,9 @@ jQuery(document).ready(function ($) {
         : field_settings['font-icon'];
     if (icon && typeof icon !== 'undefined' && icon !== 'undefined') {
       if (icon.trim().toLowerCase().startsWith('mdi')) {
-        field_icon_image_html = `<i class="${icon} field-icon" style="font-size: 30px; vertical-align: middle;"></i>`;
+        field_icon_image_html = `<i class="${dt_shared.escape(icon)} field-icon" style="font-size: 30px; vertical-align: middle;"></i>`;
       } else {
-        field_icon_image_html = `<img src="${icon}" class="field-icon" style="vertical-align: middle;">`;
+        field_icon_image_html = `<img src="${dt_shared.escape(icon)}" class="field-icon" style="vertical-align: middle;">`;
       }
     } else icon = '';
 
@@ -1470,8 +1470,8 @@ jQuery(document).ready(function ($) {
                         Object.values(field_settings.only_for_types).includes(
                           option_key,
                         );
-                      return `<label><input type="checkbox" value="${option_key}" name="type-visibility" ${type_selected ? 'checked' : ''}>
-                      ${type_option.label}
+                      return `<label><input type="checkbox" value="${dt_shared.escape(option_key)}" name="type-visibility" ${type_selected ? 'checked' : ''}>
+                      ${dt_shared.escape(type_option.label)}
                     </label>`;
                     })
                     .join('')}
@@ -1483,7 +1483,7 @@ jQuery(document).ready(function ($) {
     let modal_html_content = `
         <tr>
             <th colspan="2">
-                <h3 class="modal-box-title">Edit '${field_settings['name']}' Field Settings</h3>
+                <h3 class="modal-box-title">Edit '${dt_shared.escape(field_settings['name'])}' Field Settings</h3>
             </th>
         </tr>
         <tr>
@@ -1503,7 +1503,7 @@ jQuery(document).ready(function ($) {
             </td>
             <td>
                 <div class="input-group">
-                    <input name="edit-field-custom-name" id="edit-field-custom-name" type="text" value="${field_settings['name']}">
+                    <input name="edit-field-custom-name" id="edit-field-custom-name" type="text" value="${dt_shared.escape(field_settings['name'])}">
                     <button class="button small expand_translations" name="translate-label-button" data-translation-type="field-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${translations_count})
@@ -1519,7 +1519,7 @@ jQuery(document).ready(function ($) {
                   <label><b>Default Name</b></label>
               </td>
               <td>
-                  ${field_settings['default_name']}
+                  ${dt_shared.escape(field_settings['default_name'])}
               </td>
           </tr>
           <tr>
@@ -1528,7 +1528,7 @@ jQuery(document).ready(function ($) {
               </td>
               <td>
                   <div class="input-group">
-                      <input name="edit-field-custom-name" id="edit-field-custom-name" type="text" value="${field_settings['name']}">
+                      <input name="edit-field-custom-name" id="edit-field-custom-name" type="text" value="${dt_shared.escape(field_settings['name'])}">
                       <button class="button small" id="remove-custom-name" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">Remove Custom Name</button>
                       <button class="button small expand_translations" name="translate-label-button" data-translation-type="field-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">
                           <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
@@ -1546,7 +1546,7 @@ jQuery(document).ready(function ($) {
             </td>
             <td>
                 <div class="input-group">
-                    <input name="edit-field-description" id="edit-field-description" type="text" value="${field_settings['description']}">
+                    <input name="edit-field-description" id="edit-field-description" type="text" value="${dt_shared.escape(field_settings['description'])}">
                     <button class="button small expand_translations" name="translate-description-button" data-translation-type="field-description" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${description_translations_count})
@@ -1566,7 +1566,7 @@ jQuery(document).ready(function ($) {
                         let tile = window.field_settings.post_type_tiles[k];
                         let selected =
                           field_settings.tile === k ? 'selected' : '';
-                        return `<option value="${k}" ${selected}>${tile['label']}</option>`;
+                        return `<option value="${k}" ${selected}>${dt_shared.escape(tile['label'])}</option>`;
                       },
                     )}
 
@@ -1580,7 +1580,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                     ${field_icon_image_html}
-                    <input name="edit-field-icon" id="edit-field-icon" type="text" value="${icon}" style="vertical-align: middle;">
+                    <input name="edit-field-icon" id="edit-field-icon" type="text" value="${dt_shared.escape(icon)}" style="vertical-align: middle;">
                     <button class="button change-icon-button" style="vertical-align: middle;"
                             data-icon-input="edit-field-icon">Change Icon</button>
                 </div>
@@ -1852,8 +1852,8 @@ jQuery(document).ready(function ($) {
       field_icon_image_html =
         '<span class="field-icon-wrapper">' +
         (field_icon_url.trim().toLowerCase().startsWith('mdi')
-          ? `<i class="${field_icon_url} field-icon" style="font-size: 30px; vertical-align: middle;"></i>`
-          : `<img src="${field_icon_url}" class="field-icon" style="vertical-align: middle;">`) +
+          ? `<i class="${dt_shared.escape(field_icon_url)} field-icon" style="font-size: 30px; vertical-align: middle;"></i>`
+          : `<img src="${dt_shared.escape(field_icon_url)}" class="field-icon" style="vertical-align: middle;">`) +
         '</span>';
     } else field_icon_url = '';
 
@@ -1886,7 +1886,7 @@ jQuery(document).ready(function ($) {
             </td>
             <td>
                 <div class="input-group">
-                  <input name="edit-option-label" id="new-option-name" type="text" value="${field_option['label']}" required>
+                  <input name="edit-option-label" id="new-option-name" type="text" value="${dt_shared.escape(field_option['label'])}" required>
                   <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">
                       <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                       (${translations_count})
@@ -1902,7 +1902,7 @@ jQuery(document).ready(function ($) {
                   <label><b>Default Name</b></label>
               </td>
               <td>
-                  ${field_option['default_name']}
+                  ${dt_shared.escape(field_option['default_name'])}
               </td>
           </tr>
           <tr>
@@ -1911,7 +1911,7 @@ jQuery(document).ready(function ($) {
               </td>
               <td>
                   <div class="input-group">
-                    <input name="edit-option-label" id="new-option-name" type="text" value="${field_option['label']}" required>
+                    <input name="edit-option-label" id="new-option-name" type="text" value="${dt_shared.escape(field_option['label'])}" required>
                     <button class="button small" id="remove-custom-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">Remove Custom Label</button>
                     <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
@@ -1930,7 +1930,7 @@ jQuery(document).ready(function ($) {
             </td>
             <td>
                 <div class="input-group">
-                    <input name="edit-option-description" id="new-option-description" type="text" value="${option_description}">
+                    <input name="edit-option-description" id="new-option-description" type="text" value="${dt_shared.escape(option_description)}">
                     <button class="button expand_translations" name="translate-description-button" data-translation-type="field-option-description" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${description_translations_count})
@@ -1945,7 +1945,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                     ${field_icon_image_html}
-                    <input name="edit-field-icon" id="edit-field-icon" type="text" value="${field_icon_url}" style="vertical-align: middle;">
+                    <input name="edit-field-icon" id="edit-field-icon" type="text" value="${dt_shared.escape(field_icon_url)}" style="vertical-align: middle;">
                     <button class="button change-icon-button" style="vertical-align: middle;"
                             data-icon-input="edit-field-icon">Change Icon</button>
                   </div>

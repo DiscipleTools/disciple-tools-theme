@@ -252,7 +252,7 @@ function makeDataTable(data) {
           return `
             ${html}
             <tr>
-              <td>${info.label}</td>
+              <td>${window.SHAREDFUNCTIONS.escapeHTML(info.label)}</td>
               <td>${info.count}</td>
             </tr>
           `;

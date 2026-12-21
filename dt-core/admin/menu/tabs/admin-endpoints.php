@@ -161,6 +161,15 @@ class DT_Admin_Endpoints {
                 $custom_field['default'] = $defaults;
             }
 
+            foreach ( [ 'translations', 'description_translations' ] as $kind ){
+                $custom_field[$kind] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_translations( $custom_field[$kind] );
+                foreach ( $custom_field['default'] ?? [] as $option_key => $option ){
+                    if ( isset( $option[$kind] ) ){
+                        $custom_field['default'][$option_key][$kind] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_translations( $option[$kind] );
+                    }
+                }
+            }
+
             // Persist updated custom field option translations.
             $field_customizations[$post_type][$field_id] = $custom_field;
             update_option( 'dt_field_customizations', $field_customizations );

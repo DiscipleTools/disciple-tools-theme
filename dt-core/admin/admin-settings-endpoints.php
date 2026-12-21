@@ -763,7 +763,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         if ( isset( $post_submission['translation_type'] ) && isset( $post_submission['post_type'] ) && isset( $post_submission['tile_key'] ) && isset( $post_submission['translations'] ) ) {
             $post_type = sanitize_text_field( wp_unslash( $post_submission['post_type'] ) );
             $tile_key = sanitize_text_field( wp_unslash( $post_submission['tile_key'] ) );
-            $translations = json_decode( $post_submission['translations'], true );
+            $translations = self::sanitize_translations( json_decode( $post_submission['translations'], true ) );
 
             $tile_options = dt_get_option( 'dt_custom_tiles' );
             $field_customizations = dt_get_option( 'dt_field_customizations' );
@@ -901,11 +901,29 @@ class Disciple_Tools_Admin_Settings_Endpoints {
             return $params;
         }
         foreach ( $keys as $key ){
-            if ( isset( $params[$key] ) && is_string( $params[$key] ) ){
-                $params[$key] = sanitize_text_field( $params[$key] );
+            if ( !isset( $params[$key] ) ){
+                continue;
             }
+            $value = is_scalar( $params[$key] ) ? (string) $params[$key] : '';
+            // Icons are URLs or class names, which sanitize_text_field() would change.
+            $params[$key] = strpos( $key, 'icon' ) !== false ? trim( preg_replace( '/["\'<>`\r\n\t]/', '', $value ) ) : sanitize_text_field( $value );
         }
         return $params;
+    }
+
+    /**
+     * Sanitize translations, given by locale, by the same rule as the labels they replace.
+     */
+    public static function sanitize_translations( $translations ): array {
+        $translations = is_array( $translations ) ? $translations : [];
+        return self::sanitize_display_text( $translations, array_keys( $translations ) );
+    }
+
+    /**
+     * Option keys are used in HTML attributes and meta values.
+     */
+    private static function is_valid_option_key( $key ): bool {
+        return ( is_string( $key ) || is_int( $key ) ) && $key !== '' && !preg_match( '/["\'<>&`]/', (string) $key );
     }
 
     public static function new_field( WP_REST_Request $request ) {
@@ -1044,6 +1062,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
             $post_type = $post_submission['post_type'];
             $new_field_option_name = $post_submission['field_option_name'];
             $new_field_option_key = $post_submission['field_option_key'] ?? dt_create_field_key( $new_field_option_name );
+            if ( !self::is_valid_option_key( $new_field_option_key ) ) {
+                return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
+            }
             $new_field_option_description = $post_submission['field_option_description'] ?? '';
             $field_option_icon = $post_submission['field_option_icon'] ?? '';
 
@@ -1077,6 +1098,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         $field_key = $post_submission['field_key'];
         $post_type = $post_submission['post_type'];
         $field_option_key = $post_submission['field_option_key'];
+        if ( !self::is_valid_option_key( $field_option_key ) ) {
+            return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
+        }
         $new_field_option_label = $post_submission['new_field_option_label'];
         $new_field_option_description = $post_submission['new_field_option_description'] ?? '';
         $field_option_icon = $post_submission['field_option_icon'] ?? '';

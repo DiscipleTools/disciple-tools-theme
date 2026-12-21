@@ -727,11 +727,11 @@ jQuery(document).ready(function ($) {
       field_icon = field_icon.trim().toLowerCase();
       if (field_icon.startsWith('mdi')) {
         field_icons.push(
-          `<i class="mdi ${field_icon} dt-metrics-node-icon-small"></i>`,
+          `<i class="mdi ${window.SHAREDFUNCTIONS.escapeHTML(field_icon)} dt-metrics-node-icon-small"></i>`,
         );
       } else {
         field_icons.push(
-          `<img class="dt-white-icon dt-metrics-node-icon-small" src="${field_icon}" alt="${field_settings['name']}"/>`,
+          `<img class="dt-white-icon dt-metrics-node-icon-small" src="${window.SHAREDFUNCTIONS.escapeHTML(field_icon)}" alt="${window.SHAREDFUNCTIONS.escapeHTML(field_settings['name'])}"/>`,
         );
       }
     } else {
