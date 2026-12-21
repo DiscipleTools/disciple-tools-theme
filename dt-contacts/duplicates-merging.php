@@ -500,6 +500,22 @@ class DT_Duplicate_Checker_And_Merging {
             }
         }
 
+        // Readonly values are copied from the archived record below, never taken from the request.
+        foreach ( array_keys( $args ) as $field_id ) {
+            if ( !empty( $field_settings[ $field_id ]['readonly'] ) ) {
+                unset( $args[ $field_id ] );
+            }
+        }
+
+        // The merge saves with permission checks off, so check the requested values here.
+        $restricted = DT_Posts::check_restricted_fields( $post_type, $args, (int) $primary_post_id );
+        if ( is_wp_error( $restricted ) ) {
+            return $restricted;
+        }
+        if ( !empty( $archiving_post['corresponds_to_user'] ) && !DT_Posts::can_link_users() ) {
+            return new WP_Error( __METHOD__, 'You do not have permission to archive a contact that is linked to a user', [ 'status' => 403 ] );
+        }
+
         // Capture incoming pre-formatted updated archiving values
         $update = $args;
 

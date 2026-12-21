@@ -572,6 +572,20 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
         }
 
         /**
+         * Whether a field or meta key holds a magic link key, or a setting of one such as its expiration.
+         */
+        public static function is_link_key( $key ): bool {
+            static $registered_keys = null;
+            if ( strpos( (string) $key, '_magic_key' ) !== false ){
+                return true;
+            }
+            if ( $registered_keys === null ){
+                $registered_keys = self::registered_types_static( true );
+            }
+            return isset( $registered_keys[$key] );
+        }
+
+        /**
          * Remove magic link keys from a record the current user may not see them on.
          *
          * @param mixed $post A record as returned by DT_Posts.
@@ -581,20 +595,7 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
             if ( !is_array( $post ) || empty( $post['ID'] ) || !is_numeric( $post['ID'] ) ){
                 return $post;
             }
-            static $registered_keys = null;
-            $link_keys = [];
-            foreach ( array_keys( $post ) as $key ){
-                if ( strpos( (string) $key, '_magic_key' ) !== false ){
-                    $link_keys[] = $key;
-                    continue;
-                }
-                if ( $registered_keys === null ){
-                    $registered_keys = self::registered_types_static( true );
-                }
-                if ( isset( $registered_keys[$key] ) ){
-                    $link_keys[] = $key;
-                }
-            }
+            $link_keys = array_filter( array_keys( $post ), [ __CLASS__, 'is_link_key' ] );
             if ( empty( $link_keys ) || self::can_see_link_keys( (int) $post['ID'] ) ){
                 return $post;
             }

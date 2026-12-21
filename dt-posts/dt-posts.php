@@ -51,26 +51,42 @@ class DT_Posts extends Disciple_Tools_Posts {
      * CRUD
      */
 
-    private static function can_set_user_link_fields( string $post_type, array $fields ): bool {
-        if ( $post_type !== 'contacts' || ( !array_key_exists( 'corresponds_to_user', $fields ) && !array_key_exists( 'corresponds_to_user_name', $fields ) ) ){
-            return true;
-        }
+    /**
+     * Whether the current user may link contacts to users.
+     */
+    public static function can_link_users(): bool {
         return current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
     }
 
     /**
-     * The fields being changed that the post type marks as readonly. Only code saving with permission checks off may set
-     * those. An empty list of values changes nothing: the new record form sends one for each unfilled field.
+     * Refuse fields the current user may not set, even on a record they can update. Code that saves with permission
+     * checks off skips this.
+     *
+     * @param string $post_type
+     * @param array $fields
+     * @param int $post_id 0 for a new record
+     *
+     * @return true|WP_Error
      */
-    private static function get_changed_readonly_fields( string $post_type, array $fields ): array {
-        $field_settings = self::get_post_settings( $post_type )['fields'] ?? [];
-        return array_values( array_filter( array_keys( $fields ), function ( $field_key ) use ( $field_settings, $fields ){
-            if ( empty( $field_settings[$field_key]['readonly'] ) ){
-                return false;
-            }
-            $value = $fields[$field_key];
-            return !is_array( $value ) || !empty( $value['force_values'] ) || !empty( $value['values'] ?? $value );
-        } ) );
+    public static function check_restricted_fields( string $post_type, array $fields, int $post_id = 0 ){
+        $sets_user_link = array_key_exists( 'corresponds_to_user', $fields ) || array_key_exists( 'corresponds_to_user_name', $fields );
+        if ( $post_type === 'contacts' && $sets_user_link && !self::can_link_users() ){
+            return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
+        }
+
+        $link_keys = array_filter( array_keys( $fields ), [ 'DT_Magic_URL', 'is_link_key' ] );
+        if ( !empty( $link_keys ) && $post_id && !DT_Magic_URL::can_see_link_keys( $post_id ) ){
+            return new WP_Error( __FUNCTION__, 'You do not have permission to change the app links of this user', [ 'status' => 403 ] );
+        }
+
+        $field_settings = self::get_post_field_settings( $post_type );
+        $readonly_fields = array_filter( array_keys( $fields ), function ( $field_key ) use ( $field_settings ){
+            return !empty( $field_settings[$field_key]['readonly'] );
+        } );
+        if ( !empty( $readonly_fields ) ){
+            return new WP_Error( __FUNCTION__, 'These fields are read only: ' . implode( ', ', $readonly_fields ), [ 'status' => 403 ] );
+        }
+        return true;
     }
 
     /**
@@ -90,12 +106,9 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( $check_permissions && !self::can_create( $post_type ) ){
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
         }
-        if ( $check_permissions && !self::can_set_user_link_fields( $post_type, $fields ) ){
-            return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
-        }
-        $readonly_fields = $check_permissions ? self::get_changed_readonly_fields( $post_type, $fields ) : [];
-        if ( !empty( $readonly_fields ) ){
-            return new WP_Error( __FUNCTION__, 'These fields are read only: ' . implode( ', ', $readonly_fields ), [ 'status' => 403 ] );
+        $restricted = $check_permissions ? self::check_restricted_fields( $post_type, $fields ) : true;
+        if ( is_wp_error( $restricted ) ){
+            return $restricted;
         }
         $initial_fields = $fields;
         $post_settings = self::get_post_settings( $post_type );
@@ -450,12 +463,9 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( get_post_type( $post_id ) !== $post_type ){
             return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
         }
-        if ( $check_permissions && !self::can_set_user_link_fields( $post_type, $fields ) ){
-            return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
-        }
-        $readonly_fields = $check_permissions ? self::get_changed_readonly_fields( $post_type, $fields ) : [];
-        if ( !empty( $readonly_fields ) ){
-            return new WP_Error( __FUNCTION__, 'These fields are read only: ' . implode( ', ', $readonly_fields ), [ 'status' => 403 ] );
+        $restricted = $check_permissions ? self::check_restricted_fields( $post_type, $fields, $post_id ) : true;
+        if ( is_wp_error( $restricted ) ){
+            return $restricted;
         }
         //check to see if we want to update this record.
         $continue = apply_filters( 'dt_update_post_check_proceed', true, $fields, $post_type );
@@ -920,6 +930,9 @@ class DT_Posts extends Disciple_Tools_Posts {
             return new WP_Error( __FUNCTION__, "$post_type settings not yet loaded", [ 'status' => 400 ] );
         }
         $post_fields = $post_settings['fields'];
+        if ( !isset( $post_fields[$field_key]['type'] ) || $post_fields[$field_key]['type'] === 'hash' || DT_Magic_URL::is_link_key( $field_key ) ){
+            return new WP_Error( __FUNCTION__, 'Invalid field id detected', [ 'status' => 400 ] );
+        }
 
         if ( isset( $query['text'] ) ){
             unset( $query['text'] );
