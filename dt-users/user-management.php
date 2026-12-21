@@ -358,6 +358,8 @@ class DT_User_Management
                 $contact->last_modified_msg = esc_attr( sprintf( __( '%s days since last update', 'disciple_tools' ), $days_different ), 'disciple_tools' );
             }
 
+            $update_needed['posts'] = self::filter_viewable_contacts( $update_needed['posts'] );
+            $to_accept['posts'] = self::filter_viewable_contacts( $to_accept['posts'] );
             $user_response['update_needed'] = $update_needed;
             $user_response['needs_accepted'] = $to_accept;
         }
@@ -384,15 +386,15 @@ class DT_User_Management
         }
 
         if ( $section === 'contact_accepts' || $section === null ) {
-            $user_response['contact_accepts'] = DT_User_Metrics::get_user_time_to_contact_accept( $user->ID );
+            $user_response['contact_accepts'] = self::hide_unviewable_names( DT_User_Metrics::get_user_time_to_contact_accept( $user->ID ) );
         }
 
         if ( $section === 'unaccepted_contacts' || $section === null ) {
-            $user_response['unaccepted_contacts'] = DT_User_Metrics::get_user_oldest_unaccepted_contacts( $user->ID );
+            $user_response['unaccepted_contacts'] = self::hide_unviewable_names( DT_User_Metrics::get_user_oldest_unaccepted_contacts( $user->ID ) );
         }
 
         if ( $section === 'unattempted_contacts' || $section === null ) {
-            $user_response['unattempted_contacts'] = DT_User_Metrics::get_user_oldest_active_contacts_with_no_seeker_path( $user->ID );
+            $user_response['unattempted_contacts'] = self::hide_unviewable_names( DT_User_Metrics::get_user_oldest_active_contacts_with_no_seeker_path( $user->ID ) );
         }
 
         if ( $section === 'days_active' || $section === null ) {
@@ -406,6 +408,25 @@ class DT_User_Management
         }
 
         return $user_response;
+    }
+
+    private static function filter_viewable_contacts( array $contacts ): array {
+        return array_values( array_filter( $contacts, function ( $contact ){
+            return DT_Posts::can_view( 'contacts', (int) $contact->ID );
+        } ) );
+    }
+
+    /**
+     * Keep the timing of each contact, but not which contact it is when the viewer can't view it.
+     */
+    private static function hide_unviewable_names( $rows ): array {
+        return array_map( function ( $row ){
+            if ( !DT_Posts::can_view( 'contacts', (int) $row['ID'] ) ){
+                $row['ID'] = 0;
+                $row['name'] = __( 'Private contact', 'disciple_tools' );
+            }
+            return $row;
+        }, $rows ?? [] );
     }
 
     public function get_user_endpoint( WP_REST_Request $request ) {

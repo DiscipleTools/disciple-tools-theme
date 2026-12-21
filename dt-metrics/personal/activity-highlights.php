@@ -381,7 +381,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         $rows = $wpdb->get_results( $sql, ARRAY_A );
         // phpcs:enable
 
-        return $rows;
+        return self::filter_viewable( $rows, [ 'ID' ] );
     }
 
     private static function get_baptisms_by_others( $from, $to ) {
@@ -447,7 +447,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         $rows = $wpdb->get_results( $sql, ARRAY_A );
         // phpcs:enable
 
-        return $rows;
+        return self::filter_viewable( $rows, [ 'from_id', 'to_id' ] );
     }
 
     private static function get_comments_posted( $from, $to ) {
@@ -485,7 +485,30 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
             $comment['comment_content'] = wp_kses( $comment['comment_content'], DT_Posts::$allowable_comment_tags );
         }
 
-        return $rows;
+        return self::filter_viewable( $rows, [ 'ID' ] );
+    }
+
+    /**
+     * Keep only rows whose records the current user can view.
+     *
+     * @param array|null $rows
+     * @param string[] $id_columns
+     * @return array
+     */
+    private static function filter_viewable( $rows, array $id_columns ): array {
+        $can_view = [];
+        return array_values( array_filter( $rows ?? [], function ( $row ) use ( $id_columns, &$can_view ){
+            foreach ( $id_columns as $column ){
+                $id = (int) $row[$column];
+                if ( !isset( $can_view[$id] ) ){
+                    $can_view[$id] = DT_Posts::can_view( $row['post_type'] ?? 'contacts', $id );
+                }
+                if ( !$can_view[$id] ){
+                    return false;
+                }
+            }
+            return true;
+        } ) );
     }
 
     private static function get_comments_liked( $from, $to ) {
