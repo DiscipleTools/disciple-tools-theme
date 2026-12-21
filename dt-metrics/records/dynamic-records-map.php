@@ -207,7 +207,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
                 }
 
                 // Execute request query.
-                $response = Disciple_Tools_Mapping_Queries::post_type_geojson( $params['post_type'], $params, $offset, $limit );
+                $response = $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::post_type_geojson( $params['post_type'], $params, $offset, $limit ) );
 
                 // Ensure to unset user_id for security reasons.
                 unset( $params['user_id'] );
@@ -251,6 +251,29 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
         return $query;
     }
 
+    /**
+     * Leave out private contacts the viewer cannot view, from map features or a list of rows.
+     */
+    private function remove_hidden_contacts( $result ) {
+        if ( !is_array( $result ) ) {
+            return $result;
+        }
+        $has_features = isset( $result['features'] );
+        $rows = $has_features ? $result['features'] : $result;
+        $get_id = function ( $row ) {
+            return (int) ( $row['properties']['post_id'] ?? $row['post_id'] ?? 0 );
+        };
+        $hidden_ids = array_flip( DT_Posts::get_hidden_private_contact_ids( array_map( $get_id, $rows ) ) );
+        $rows = array_values( array_filter( $rows, function ( $row ) use ( $get_id, $hidden_ids ) {
+            return !isset( $hidden_ids[ $get_id( $row ) ] );
+        } ) );
+        if ( $has_features ) {
+            $result['features'] = $rows;
+            return $result;
+        }
+        return $rows;
+    }
+
     public function cluster_geojson( WP_REST_Request $request ) {
         $params = $request->get_json_params() ?? $request->get_body_params();
         if ( ! isset( $params['post_type'] ) || empty( $params['post_type'] ) ) {
@@ -265,7 +288,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
             return $query;
         }
 
-        return Disciple_Tools_Mapping_Queries::cluster_geojson( $post_type, $query );
+        return $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::cluster_geojson( $post_type, $query ) );
     }
 
 
@@ -311,7 +334,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
             return $query;
         }
 
-        return Disciple_Tools_Mapping_Queries::query_under_location_grid_meta_id( $post_type, $grid_id, $query );
+        return $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::query_under_location_grid_meta_id( $post_type, $grid_id, $query ) );
     }
 
 
@@ -332,6 +355,6 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
             return $query;
         }
 
-        return Disciple_Tools_Mapping_Queries::points_geojson( $post_type, $query );
+        return $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::points_geojson( $post_type, $query ) );
     }
 }
