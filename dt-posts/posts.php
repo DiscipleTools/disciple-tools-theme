@@ -2457,11 +2457,17 @@ class Disciple_Tools_Posts
                         //delete user meta
                         $delete = $wpdb->query( $wpdb->prepare( "
                         DELETE FROM $wpdb->dt_post_user_meta
-                        WHERE id = %s", $value['meta_id'] ) );
+                        WHERE id = %s
+                        AND post_id = %d
+                        AND user_id = %d
+                        AND meta_key LIKE %s", $value['meta_id'], $post_id, $current_user_id, $wpdb->esc_like( 'link_field_' . $field_key . '_' ) . '%' ) );
                         if ( !$delete ){
                             return new WP_Error( __FUNCTION__, 'Something wrong deleting post user meta on field: ' . $field_key, [ 'status' => 500 ] );
                         }
                     } else {
+                        if ( !self::link_meta_id_belongs_to_field( $value['meta_id'], $post_id, $field_key ) ) {
+                            return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
+                        }
                         delete_metadata_by_mid( 'post', $value['meta_id'] );
                     }
                 } else {
@@ -2473,11 +2479,14 @@ class Disciple_Tools_Posts
                                     return new WP_Error( __FUNCTION__, 'Cannot update post_user_meta fields for no user.', [ 'status' => 400 ] );
                                 }
                                 $update = [];
-                                $update = $wpdb->update( $wpdb->dt_post_user_meta, [ 'meta_value' => $value['value'] ], [ 'id' => $value['meta_id'] ] );
+                                $update = $wpdb->update( $wpdb->dt_post_user_meta, [ 'meta_value' => $value['value'] ], [ 'id' => $value['meta_id'], 'post_id' => $post_id, 'user_id' => $current_user_id ] );
                                 if ( !$update ) {
                                     return new WP_Error( __FUNCTION__, 'Something wrong on field: ' . $field_key, [ 'status' => 500 ] );
                                 }
                             } else {
+                                if ( !self::link_meta_id_belongs_to_field( $value['meta_id'], $post_id, $field_key ) ) {
+                                    return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
+                                }
                                 update_metadata_by_mid( 'post', $value['meta_id'], $value['value'] );
                             }
                         } else {
@@ -2522,6 +2531,11 @@ class Disciple_Tools_Posts
      */
     public static function create_link_metakey( string $field_key, string $link_type ) {
         return 'link_field_' . $field_key . '_' . $link_type;
+    }
+
+    private static function link_meta_id_belongs_to_field( $meta_id, int $post_id, string $field_key ): bool {
+        $meta = get_metadata_by_mid( 'post', $meta_id );
+        return !empty( $meta ) && (int) $meta->post_id === $post_id && strpos( $meta->meta_key, 'link_field_' . $field_key . '_' ) === 0;
     }
 
     /**
