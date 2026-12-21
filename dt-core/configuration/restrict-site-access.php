@@ -393,3 +393,33 @@ function dt_restrict_managing_administrators( $caps, $cap, $user_id, $args ){
     }
     return $caps;
 }
+
+/**
+ * D.T records are read through DT_Posts, which checks permissions.
+ * Query Loop blocks never list them.
+ */
+add_filter( 'query_loop_block_query_vars', 'dt_exclude_records_from_query_loop_block' );
+function dt_exclude_records_from_query_loop_block( $query ){
+    $post_types = (array) ( $query['post_type'] ?? 'post' );
+    $allowed = array_values( array_diff( $post_types, DT_Posts::get_post_types() ) );
+    if ( count( $allowed ) === count( $post_types ) ){
+        return $query;
+    }
+    if ( empty( $allowed ) ){
+        $query['post__in'] = [ 0 ];
+    } else {
+        $query['post_type'] = $allowed;
+    }
+    return $query;
+}
+
+/**
+ * Comments on D.T records are left out of the Latest Comments block and the Recent Comments widget.
+ */
+add_filter( 'widget_comments_args', 'dt_exclude_record_comments_from_widgets' );
+function dt_exclude_record_comments_from_widgets( $args ){
+    $post_types = empty( $args['post_type'] ) ? get_post_types() : (array) $args['post_type'];
+    $allowed = array_values( array_diff( $post_types, DT_Posts::get_post_types() ) );
+    $args['post_type'] = empty( $allowed ) ? [ 'dt_no_post_type' ] : $allowed;
+    return $args;
+}
