@@ -376,7 +376,8 @@ function restrict_super_admin( $caps, $cap, $user_id, $args ){
 }
 
 /**
- * Only administrators may edit, delete, remove or promote an administrator.
+ * Only administrators may edit, delete, remove or promote an administrator,
+ * and only users who manage D.T may do so to others who manage D.T.
  */
 add_filter( 'map_meta_cap', 'dt_restrict_managing_administrators', 10, 4 );
 function dt_restrict_managing_administrators( $caps, $cap, $user_id, $args ){
@@ -389,6 +390,8 @@ function dt_restrict_managing_administrators( $caps, $cap, $user_id, $args ){
     $target = get_userdata( (int) $args[0] );
     $actor = get_userdata( (int) $user_id );
     if ( $target && in_array( 'administrator', (array) $target->roles, true ) && !( $actor && in_array( 'administrator', (array) $actor->roles, true ) ) ){
+        $caps[] = 'do_not_allow';
+    } elseif ( $target && user_can( $target, 'manage_dt' ) && !user_can( $user_id, 'manage_dt' ) ){
         $caps[] = 'do_not_allow';
     }
     return $caps;
