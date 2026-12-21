@@ -740,7 +740,7 @@ class Disciple_Tools_Posts_Endpoints {
             $args['comment_date'] = $body['date'];
         }
         if ( isset( $body['meta'] ) ) {
-            $args['comment_meta'] = $body['meta'];
+            $args['comment_meta'] = DT_Posts::remove_comment_storage_keys( $body['meta'] );
         }
         $type = 'comment';
         if ( isset( $body['comment_type'] ) ){
@@ -769,7 +769,7 @@ class Disciple_Tools_Posts_Endpoints {
             $type = $body['comment_type'];
         }
         if ( isset( $body['meta'] ) ) {
-            $args['comment_meta'] = $body['meta'];
+            $args['comment_meta'] = DT_Posts::remove_comment_storage_keys( $body['meta'] );
         }
         $result = DT_Posts::update_post_comment( $url_params['comment_id'], $body['comment'], true, $type, $args );
         if ( is_wp_error( $result ) ) {

@@ -100,19 +100,35 @@ class DT_Posts extends Disciple_Tools_Posts {
     }
 
     /**
-     * All storage keys in the value of a file or image field.
+     * All storage keys in the value of a file or image field: a key, or a list of keys and of files with their keys.
+     * Any text in the list counts as a key, whatever its index, because that is how the list is read.
      */
     private static function get_storage_keys( $value ): array {
-        if ( is_string( $value ) ){
-            return $value === '' ? [] : [ $value ];
+        if ( !is_array( $value ) ){
+            return is_scalar( $value ) && !in_array( $value, [ '', false ], true ) ? [ (string) $value ] : [];
         }
         $keys = [];
-        foreach ( is_array( $value ) ? $value : [] as $name => $item ){
-            if ( is_array( $item ) || is_int( $name ) || in_array( $name, [ 'key', 'thumbnail_key', 'large_thumbnail_key', 'value' ], true ) ){
-                $keys = array_merge( $keys, self::get_storage_keys( $item ) );
+        foreach ( isset( $value['values'] ) && is_array( $value['values'] ) ? $value['values'] : $value as $name => $file ){
+            if ( $name === 'force_values' ){
+                continue;
+            }
+            foreach ( is_array( $file ) ? array_intersect_key( $file, array_flip( [ 'key', 'thumbnail_key', 'large_thumbnail_key', 'value' ] ) ) : [ $file ] as $key ){
+                if ( is_array( $key ) ){
+                    $key = 'invalid';
+                }
+                if ( $key !== '' && $key !== null ){
+                    $keys[] = (string) $key;
+                }
             }
         }
         return $keys;
+    }
+
+    /**
+     * Comment meta from a request, without the storage keys that only the upload endpoint may set.
+     */
+    public static function remove_comment_storage_keys( $comment_meta ): array {
+        return is_array( $comment_meta ) ? array_diff_key( $comment_meta, array_flip( self::get_comment_storage_meta_keys() ) ) : [];
     }
 
     /**
