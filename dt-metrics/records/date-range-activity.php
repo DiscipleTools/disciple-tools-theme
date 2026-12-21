@@ -232,6 +232,8 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                     ];
                 }
 
+                $posts = $this->filter_rows_by_visibility( $posts, $params['post_type'], $field_type );
+
                 return [
                     'total' => count( $posts ),
                     'posts' => $posts
@@ -361,6 +363,8 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                 ];
             }
 
+            $posts = $this->filter_rows_by_visibility( $posts, $params['post_type'], $field_type );
+
             return [
                 'total' => count( $posts ),
                 'posts' => $posts
@@ -368,6 +372,55 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
         }
 
         return [];
+    }
+
+    /**
+     * Leave out private contacts, and blank contact details, on rows whose record the viewer cannot view.
+     *
+     * @param array $posts
+     * @param string $post_type
+     * @param string $field_type
+     * @return array
+     */
+    private function filter_rows_by_visibility( array $posts, string $post_type, string $field_type ): array {
+        if ( empty( $posts ) ){
+            return $posts;
+        }
+        global $wpdb;
+
+        $private_ids = [];
+        if ( $post_type === 'contacts' ){
+            $ids_sql = dt_array_to_sql( array_unique( array_map( 'intval', array_column( $posts, 'id' ) ) ), true );
+            // phpcs:disable
+            $private_ids = array_map( 'intval', $wpdb->get_col( "
+                SELECT post_id
+                FROM $wpdb->postmeta
+                WHERE meta_key = 'type'
+                AND meta_value IN ( 'personal', 'placeholder' )
+                AND post_id IN ( $ids_sql )
+            " ) );
+            // phpcs:enable
+        }
+
+        $can_view = [];
+        $rows = [];
+        foreach ( $posts as $post ){
+            $id = (int) $post['id'];
+            $is_private = in_array( $id, $private_ids, true );
+            if ( $is_private || $field_type === 'communication_channel' ){
+                if ( !isset( $can_view[$id] ) ){
+                    $can_view[$id] = DT_Posts::can_view( $post_type, $id );
+                }
+                if ( $is_private && !$can_view[$id] ){
+                    continue;
+                }
+                if ( !$can_view[$id] ){
+                    $post['new_value'] = '';
+                }
+            }
+            $rows[] = $post;
+        }
+        return $rows;
     }
 
     public function get_field_settings( $post_type ) {
