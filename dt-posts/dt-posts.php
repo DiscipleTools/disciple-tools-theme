@@ -1684,6 +1684,8 @@ class DT_Posts extends Disciple_Tools_Posts {
                         $a->name = $user->display_name;
                         $a->gravatar = get_avatar_url( $user->ID, [ 'size' => '16', 'scheme' => 'https' ] );
                     }
+                } else if ( isset( $a->user_caps ) && strpos( $a->user_caps, 'site_link:' ) === 0 ){
+                    $a->name = get_the_title( (int) substr( $a->user_caps, strlen( 'site_link:' ) ) );
                 } else if ( isset( $a->user_caps ) && strlen( $a->user_caps ) === 32 ){
                     //get site-link name
                     $site_link = Site_Link_System::get_post_id_by_site_key( $a->user_caps );
@@ -1788,6 +1790,7 @@ class DT_Posts extends Disciple_Tools_Posts {
         // Format activity message
         $post_settings = self::get_post_settings( $post_type );
         foreach ( $activities as &$activity ) {
+            self::redact_activity_site_key( $activity );
             $activity->object_note_raw = $activity->object_note;
             $activity->object_note = sanitize_text_field( self::format_activity_message( $activity, $post_settings ) );
         }
@@ -1806,6 +1809,15 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
 
         return $activities;
+    }
+
+    private static function redact_activity_site_key( $activity ) {
+        if ( !empty( $activity->user_caps ) ){
+            $site_link_id = Site_Link_System::get_post_id_by_site_key( $activity->user_caps );
+            if ( $site_link_id ){
+                $activity->user_caps = 'site_link:' . (int) $site_link_id;
+            }
+        }
     }
 
     public static function revert_post_activity_history( string $post_type, int $post_id, array $args = [] ){
@@ -2284,6 +2296,7 @@ class DT_Posts extends Disciple_Tools_Posts {
             $activity_id
         ) );
         foreach ( $activity as $a ) {
+            self::redact_activity_site_key( $a );
             $a->object_note = self::format_activity_message( $a, $post_settings );
             if ( isset( $a->user_id ) && $a->user_id > 0 ) {
                 $user = get_user_by( 'id', $a->user_id );
