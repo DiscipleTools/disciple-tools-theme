@@ -560,11 +560,15 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
          * @return bool
          */
         public static function can_see_link_keys( int $post_id ): bool {
-            if ( get_post_type( $post_id ) !== 'contacts' || get_post_meta( $post_id, 'type', true ) !== 'user' ){
+            if ( get_post_type( $post_id ) !== 'contacts' ){
+                return true;
+            }
+            $contact_user_id = (int) get_post_meta( $post_id, 'corresponds_to_user', true );
+            if ( !$contact_user_id && get_post_meta( $post_id, 'type', true ) !== 'user' ){
                 return true;
             }
             $user_id = get_current_user_id();
-            return current_user_can( 'manage_dt' ) || ( $user_id && (int) get_post_meta( $post_id, 'corresponds_to_user', true ) === $user_id );
+            return current_user_can( 'manage_dt' ) || ( $user_id && $contact_user_id === $user_id );
         }
 
         /**
