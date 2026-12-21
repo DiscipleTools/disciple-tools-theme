@@ -84,6 +84,11 @@ class DT_User_Metrics {
         ", $user_id ) );
         //phpcs:enable
 
+        $dt_post_types = DT_Posts::get_post_types();
+        $user_activity = array_values( array_filter( $user_activity, function ( $a ) use ( $dt_post_types ) {
+            return !in_array( $a->post_type, $dt_post_types, true ) || DT_Posts::can_view( $a->post_type, (int) $a->object_id );
+        } ) );
+
         if ( ! empty( $user_activity ) ) {
 
             foreach ( $user_activity as $a ) {
