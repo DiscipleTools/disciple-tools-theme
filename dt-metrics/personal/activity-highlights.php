@@ -447,7 +447,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         $rows = $wpdb->get_results( $sql, ARRAY_A );
         // phpcs:enable
 
-        return self::filter_viewable( $rows, [ 'from_id', 'to_id' ] );
+        return self::filter_viewable( $rows, [ 'to_id' ] );
     }
 
     private static function get_comments_posted( $from, $to ) {
