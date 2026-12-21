@@ -1254,8 +1254,20 @@ class Disciple_Tools_Posts
         }
         $fields_to_search = [];
         if ( isset( $query['fields_to_search'] ) ){
-            $fields_to_search = $query['fields_to_search'];
+            $fields_to_search = (array) $query['fields_to_search'];
             unset( $query ['fields_to_search'] );
+        }
+        if ( $check_permissions ){
+            // Whether a record matches would reveal the value of a field that isn't shown.
+            $is_searchable = function ( $field ) use ( $post_fields ){
+                return is_string( $field ) && isset( $post_fields[$field]['type'] ) && $post_fields[$field]['type'] !== 'hash' && !DT_Magic_URL::is_link_key( $field );
+            };
+            $fields_to_search = array_values( array_filter( $fields_to_search, function ( $field ) use ( $is_searchable ){
+                return in_array( $field, [ 'name', 'comms', 'comment', 'all' ], true ) || $is_searchable( $field );
+            } ) );
+            if ( isset( $post_fields[$sort] ) && !$is_searchable( $sort ) ){
+                $sort = '';
+            }
         }
         if ( isset( $query['combine'] ) ){
             unset( $query['combine'] ); //remove deprecated combine
@@ -1323,6 +1335,7 @@ class Disciple_Tools_Posts
                     ) OR p.ID IN ( SELECT post_id
                     FROM $wpdb->postmeta
                     WHERE meta_value LIKE '%" . esc_sql( $search ) . "%'
+                    AND " . DT_Magic_URL::get_not_link_key_sql( 'meta_key' ) . "
                     ) OR p.ID IN ( SELECT post_id
                     FROM $wpdb->dt_post_user_meta
                     WHERE user_id = $user_id
