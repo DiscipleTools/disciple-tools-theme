@@ -423,8 +423,8 @@ class Disciple_Tools_Posts
                     $message = $activity->object_note;
                 } else {
                     // Parse meta_value to determine action
-                    $new_value = maybe_unserialize( $activity->meta_value );
-                    $old_value = maybe_unserialize( $field_update_old );
+                    $new_value = self::unserialize_without_objects( $activity->meta_value );
+                    $old_value = self::unserialize_without_objects( $field_update_old );
                     $field_name = isset( $fields[$activity->meta_key]['name'] ) ? $fields[$activity->meta_key]['name'] : $activity->meta_key;
 
                     if ( empty( $new_value ) || $new_value === 'value_deleted' ) {
@@ -609,7 +609,7 @@ class Disciple_Tools_Posts
                         }
                     }
                 } else if ( strpos( $activity->meta_key, '_details' ) !== false ) {
-                    $meta_value = maybe_unserialize( $activity->meta_value );
+                    $meta_value = self::unserialize_without_objects( $activity->meta_value );
                     $original_key = str_replace( '_details', '', $activity->meta_key );
                     $original = get_post_meta( $activity->object_id, $original_key, true );
                     if ( !is_string( $original ) ){
@@ -2549,6 +2549,45 @@ class Disciple_Tools_Posts
         }
 
         return true;
+    }
+
+    /**
+     * Read a stored value that users can influence, without ever creating objects from it.
+     */
+    public static function unserialize_without_objects( $value ) {
+        if ( !is_serialized( $value ) ) {
+            return $value;
+        }
+        $value = @unserialize( trim( $value ), [ 'allowed_classes' => false ] );
+        return is_object( $value ) ? '' : $value;
+    }
+
+    /**
+     * From a list of record IDs, the private contacts (personal and placeholder) the current user can't view.
+     *
+     * @param array $ids
+     * @return int[]
+     */
+    public static function get_hidden_private_contact_ids( array $ids ): array {
+        global $wpdb;
+        $ids = array_unique( array_filter( array_map( 'intval', $ids ) ) );
+        if ( empty( $ids ) ) {
+            return [];
+        }
+        $ids_sql = dt_array_to_sql( $ids, true );
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $private_ids = array_map( 'intval', $wpdb->get_col( "
+            SELECT pm.post_id
+            FROM $wpdb->postmeta pm
+            INNER JOIN $wpdb->posts p ON ( p.ID = pm.post_id AND p.post_type = 'contacts' )
+            WHERE pm.meta_key = 'type'
+            AND pm.meta_value IN ( 'personal', 'placeholder' )
+            AND pm.post_id IN ( $ids_sql )
+        " ) );
+        // phpcs:enable
+        return array_values( array_filter( $private_ids, function ( $id ){
+            return !self::can_view( 'contacts', $id );
+        } ) );
     }
 
     /**
