@@ -90,7 +90,9 @@ class DT_User_Hooks_And_Configuration {
         }
         if ( isset( $_POST['corresponds_to_contact_id'] ) && !empty( $_POST['corresponds_to_contact_id'] ) ) {
             $corresponds_to_contact = sanitize_text_field( wp_unslash( $_POST['corresponds_to_contact_id'] ) );
-            update_post_meta( $corresponds_to_contact, 'corresponds_to_user_name', $user_name );
+            if ( DT_Posts::can_update( 'contacts', (int) $corresponds_to_contact ) ){
+                update_post_meta( $corresponds_to_contact, 'corresponds_to_user_name', $user_name );
+            }
         }
     }
 
@@ -143,14 +145,16 @@ class DT_User_Hooks_And_Configuration {
 
             if ( isset( $data['corresponds_to_contact'] ) ){
                 $corresponds_to_contact = $data['corresponds_to_contact'];
-                update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
                 $contact = DT_Posts::update_post( 'contacts', (int) $corresponds_to_contact, [
                     'corresponds_to_user' => $user_id,
                     'type' => 'user'
                 ]);
-                $user = get_user_by( 'id', $user_id );
-                $user->display_name = $contact['title'];
-                wp_update_user( $user );
+                if ( !is_wp_error( $contact ) ){
+                    update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
+                    $user = get_user_by( 'id', $user_id );
+                    $user->display_name = $contact['title'];
+                    wp_update_user( $user );
+                }
             }
             if ( isset( $data['locale'] ) && !empty( $data['locale'] ) ){
                 $locale = $data['locale'];
@@ -162,14 +166,16 @@ class DT_User_Hooks_And_Configuration {
         }
         if ( isset( $_POST['corresponds_to_contact_id'] ) && !empty( $_POST['corresponds_to_contact_id'] ) ) {
             $corresponds_to_contact = sanitize_text_field( wp_unslash( $_POST['corresponds_to_contact_id'] ) );
-            update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
             $contact = DT_Posts::update_post( 'contacts', (int) $corresponds_to_contact, [
                 'corresponds_to_user' => $user_id,
                 'type' => 'user'
             ], false, true );
-            $user = get_user_by( 'id', $user_id );
-            $user->display_name = $contact['title'];
-            wp_update_user( $user );
+            if ( !is_wp_error( $contact ) ){
+                update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
+                $user = get_user_by( 'id', $user_id );
+                $user->display_name = $contact['title'];
+                wp_update_user( $user );
+            }
         }
         $corresponds_to_contact = get_user_option( 'corresponds_to_contact', $user_id );
         if ( empty( $corresponds_to_contact ) ){
@@ -224,10 +230,12 @@ class DT_User_Hooks_And_Configuration {
 
         if ( isset( $_POST['corresponds_to_contact_id'] ) && !empty( $_POST['corresponds_to_contact_id'] ) ){
             $corresponds_to_contact = sanitize_text_field( wp_unslash( $_POST['corresponds_to_contact_id'] ) );
-            update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
-            DT_Posts::update_post( 'contacts', (int) $corresponds_to_contact, [
-                'corresponds_to_user' => $user_id
-            ], true, false );
+            if ( current_user_can( 'promote_users' ) && DT_Posts::can_update( 'contacts', (int) $corresponds_to_contact ) ){
+                update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
+                DT_Posts::update_post( 'contacts', (int) $corresponds_to_contact, [
+                    'corresponds_to_user' => $user_id
+                ], true, false );
+            }
         }
 
         if ( !empty( $_POST['allowed_sources'] ) && current_user_can( 'promote_users' ) ) {

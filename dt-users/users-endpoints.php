@@ -173,6 +173,10 @@ class Disciple_Tools_Users_Endpoints
         // Ensure identified user has sufficient permissions to app switch.
         if ( current_user_can( 'manage_dt' ) || ( intval( $user_id ) === get_current_user_id() ) ) {
             if ( !empty( $params['app_key'] ) && $user_id ) {
+                $apps = DT_Magic_URL::registered_types_static( true );
+                if ( !isset( $apps[ $params['app_key'] ]['post_type'] ) || $apps[ $params['app_key'] ]['post_type'] !== 'user' ) {
+                    return new WP_Error( __METHOD__, 'Unknown app', [ 'status' => 400 ] );
+                }
                 $result = Disciple_Tools_Users::app_switch( $user_id, $params['app_key'] );
                 if ( $result['status'] ) {
                     return $result['response'];
