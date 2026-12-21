@@ -515,7 +515,7 @@ class Disciple_Tools_Users
             } else {
 
                 $blog_id = get_current_blog_id();
-                $addition = add_user_to_blog( $blog_id, $user_id, $user_roles[0] ?? 'multiplier' );
+                $addition = add_user_to_blog( $blog_id, $user_id, 'registered' );
                 if ( is_wp_error( $addition ) ) {
                     return new WP_Error( 'failed_to_add_user', __( 'Failed to add user to site.', 'disciple_tools' ), [ 'status' => 409 ] );
                 }
