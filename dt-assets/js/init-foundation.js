@@ -11,6 +11,7 @@ import { Tabs } from 'foundation-sites/js/foundation.tabs';
 import { ResponsiveAccordionTabs } from 'foundation-sites/js/foundation.responsiveAccordionTabs';
 import { ResponsiveMenu } from 'foundation-sites/js/foundation.responsiveMenu';
 import { SmoothScroll } from 'foundation-sites/js/foundation.smoothScroll';
+import { Sticky } from 'foundation-sites/js/foundation.sticky';
 import { Toggler } from 'foundation-sites/js/foundation.toggler';
 
 import { Box } from 'foundation-sites/js/foundation.util.box';
@@ -20,29 +21,53 @@ import { Nest } from 'foundation-sites/js/foundation.util.nest';
 import { Triggers } from 'foundation-sites/js/foundation.util.triggers';
 import { Touch } from 'foundation-sites/js/foundation.util.touch';
 
-const OFF_CANVAS_DOCS_URL =
+const DEPRECATION_DOCS_URL =
   'https://github.com/DiscipleTools/disciple-tools-theme/blob/develop/docs/foundation-js-removal.md';
-let offCanvasWarned = false;
+const deprecationWarned = {};
 
-/**
- * Deprecated. The theme no longer uses OffCanvas (its mobile nav is
- * DtUI.drawer). It stays registered only because some plugins' magic link
- * pages still use data-off-canvas menus (streams, reporting-app,
- * saturation-map). It logs one console warning per page, so plugin authors
- * notice, and will be removed along with Foundation JS.
+// One console warning per plugin per page, naming the first element using it.
+function warnDeprecatedPlugin(plugin, element, attribute, replacement) {
+  if (deprecationWarned[plugin]) {
+    return;
+  }
+  deprecationWarned[plugin] = true;
+  const subject = element.id ? `#${element.id} uses` : 'This page uses';
+  console.warn(
+    `Disciple.Tools: ${subject} Foundation ${plugin} (${attribute}), which is deprecated and will be removed in a future theme release. ` +
+      `${replacement} See ${DEPRECATION_DOCS_URL}`,
+    element,
+  );
+}
+
+/*
+ * Deprecated plugins. The theme itself no longer uses OffCanvas (its mobile
+ * nav is DtUI.drawer) or Sticky (CSS position: sticky). They stay registered
+ * only because some plugins' magic link pages, which load this bundle, still
+ * use them: data-off-canvas in streams, reporting-app, saturation-map and
+ * prayer-list; data-sticky in prayer-list. Each logs one console warning per
+ * page, so plugin authors notice, and will be removed along with Foundation
+ * JS.
  */
 class DeprecatedOffCanvas extends OffCanvas {
   _init() {
-    if (!offCanvasWarned) {
-      offCanvasWarned = true;
-      const element = this.$element[0];
-      const subject = element.id ? `#${element.id} uses` : 'This page uses';
-      console.warn(
-        `Disciple.Tools: ${subject} Foundation OffCanvas (data-off-canvas), which is deprecated and will be removed in a future theme release. ` +
-          `Use a <dialog data-dt-drawer> (DtUI.drawer) or plain links instead. See ${OFF_CANVAS_DOCS_URL}`,
-        element,
-      );
-    }
+    warnDeprecatedPlugin(
+      'OffCanvas',
+      this.$element[0],
+      'data-off-canvas',
+      'Use a <dialog data-dt-drawer> (DtUI.drawer) or plain links instead.',
+    );
+    super._init();
+  }
+}
+
+class DeprecatedSticky extends Sticky {
+  _init() {
+    warnDeprecatedPlugin(
+      'Sticky',
+      this.$element[0],
+      'data-sticky',
+      'Use CSS position: sticky instead (it needs no overflow: hidden wrapper, such as .off-canvas-wrapper, around it).',
+    );
     super._init();
   }
 }
@@ -64,7 +89,9 @@ Foundation.plugin(ResponsiveMenu, 'ResponsiveMenu');
 // Reveal is replaced by DtUI.modal (dt-assets/js/dt-ui), which also provides
 // window.Foundation.Reveal for backward compatibility.
 Foundation.plugin(SmoothScroll, 'SmoothScroll');
-// Sticky is replaced by CSS position: sticky (dt-assets/scss/_dt-ui-layout.scss).
+// Deprecated: the theme uses CSS position: sticky (dt-assets/scss/_dt-ui-layout.scss).
+// Registered only for plugins that still use data-sticky (see above).
+Foundation.plugin(DeprecatedSticky, 'Sticky');
 Foundation.plugin(Toggler, 'Toggler');
 
 // Manual utility registration if needed (usually handled by plugins)

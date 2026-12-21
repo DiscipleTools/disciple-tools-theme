@@ -592,6 +592,12 @@ nav.second-bar {
     align-items: center;
 }
 
+// Deprecated Foundation Sticky (data-sticky), still used by some plugins'
+// magic link pages. The theme itself uses CSS position: sticky.
+div.sticky-container {
+    z-index: 1;
+}
+
 .title-bar {
     padding: 0.7rem;
         .logo-link {
