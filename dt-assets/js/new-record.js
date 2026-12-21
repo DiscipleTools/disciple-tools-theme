@@ -216,11 +216,12 @@ jQuery(function ($) {
       const pendingFileUploads = [];
       Array.from(form.querySelectorAll('*')).forEach((el) => {
         // skip fields like `field_name[query]` that are from typeaheads
-        // and skip values not from web components
+        // and skip values not from web components or in readonly fields
         if (
           !el.name ||
           el.name.includes('[') ||
-          !el.tagName.startsWith('DT-')
+          !el.tagName.startsWith('DT-') ||
+          el.disabled
         ) {
           return;
         }

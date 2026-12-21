@@ -59,6 +59,21 @@ class DT_Posts extends Disciple_Tools_Posts {
     }
 
     /**
+     * The fields being changed that the post type marks as readonly. Only code saving with permission checks off may set
+     * those. An empty list of values changes nothing: the new record form sends one for each unfilled field.
+     */
+    private static function get_changed_readonly_fields( string $post_type, array $fields ): array {
+        $field_settings = self::get_post_settings( $post_type )['fields'] ?? [];
+        return array_values( array_filter( array_keys( $fields ), function ( $field_key ) use ( $field_settings, $fields ){
+            if ( empty( $field_settings[$field_key]['readonly'] ) ){
+                return false;
+            }
+            $value = $fields[$field_key];
+            return !is_array( $value ) || !empty( $value['force_values'] ) || !empty( $value['values'] ?? $value );
+        } ) );
+    }
+
+    /**
      * Create a post
      * For fields format See https://github.com/DiscipleTools/disciple-tools-theme/wiki/Contact-Fields-Format
      *
@@ -77,6 +92,10 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
         if ( $check_permissions && !self::can_set_user_link_fields( $post_type, $fields ) ){
             return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
+        }
+        $readonly_fields = $check_permissions ? self::get_changed_readonly_fields( $post_type, $fields ) : [];
+        if ( !empty( $readonly_fields ) ){
+            return new WP_Error( __FUNCTION__, 'These fields are read only: ' . implode( ', ', $readonly_fields ), [ 'status' => 403 ] );
         }
         $initial_fields = $fields;
         $post_settings = self::get_post_settings( $post_type );
@@ -433,6 +452,10 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
         if ( $check_permissions && !self::can_set_user_link_fields( $post_type, $fields ) ){
             return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
+        }
+        $readonly_fields = $check_permissions ? self::get_changed_readonly_fields( $post_type, $fields ) : [];
+        if ( !empty( $readonly_fields ) ){
+            return new WP_Error( __FUNCTION__, 'These fields are read only: ' . implode( ', ', $readonly_fields ), [ 'status' => 403 ] );
         }
         //check to see if we want to update this record.
         $continue = apply_filters( 'dt_update_post_check_proceed', true, $fields, $post_type );
