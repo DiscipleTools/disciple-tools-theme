@@ -2765,7 +2765,7 @@ class Disciple_Tools_Posts
      * Whether the current user may add a connection to a record: one they can view, or one the connection typeahead
      * (get_viewable_compact) offers them, i.e. any record of a type they can list_all, and contacts of users they can list.
      */
-    private static function can_connect_to( string $post_type, int $post_id ): bool {
+    protected static function can_connect_to( string $post_type, int $post_id ): bool {
         if ( self::can_view( $post_type, $post_id ) ){
             return true;
         }
