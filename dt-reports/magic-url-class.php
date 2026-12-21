@@ -552,6 +552,71 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
             return $link;
         }
 
+        /**
+         * A link on a user's contact reaches what that user can reach,
+         * so only that user or someone who manages D.T may see its key.
+         *
+         * @param int $post_id
+         * @return bool
+         */
+        public static function can_see_link_keys( int $post_id ): bool {
+            if ( get_post_type( $post_id ) !== 'contacts' || get_post_meta( $post_id, 'type', true ) !== 'user' ){
+                return true;
+            }
+            $user_id = get_current_user_id();
+            return current_user_can( 'manage_dt' ) || ( $user_id && (int) get_post_meta( $post_id, 'corresponds_to_user', true ) === $user_id );
+        }
+
+        /**
+         * Remove magic link keys from a record the current user may not see them on.
+         *
+         * @param mixed $post A record as returned by DT_Posts.
+         * @return mixed
+         */
+        public static function remove_hidden_link_keys( $post ) {
+            if ( !is_array( $post ) || empty( $post['ID'] ) || !is_numeric( $post['ID'] ) ){
+                return $post;
+            }
+            static $registered_keys = null;
+            $link_keys = [];
+            foreach ( array_keys( $post ) as $key ){
+                if ( strpos( (string) $key, '_magic_key' ) !== false ){
+                    $link_keys[] = $key;
+                    continue;
+                }
+                if ( $registered_keys === null ){
+                    $registered_keys = self::registered_types_static( true );
+                }
+                if ( isset( $registered_keys[$key] ) ){
+                    $link_keys[] = $key;
+                }
+            }
+            if ( empty( $link_keys ) || self::can_see_link_keys( (int) $post['ID'] ) ){
+                return $post;
+            }
+            return array_diff_key( $post, array_flip( $link_keys ) );
+        }
+
+        /**
+         * Remove hidden magic link keys from every record found in a response.
+         *
+         * @param mixed $data
+         * @param int $depth
+         * @return mixed
+         */
+        public static function remove_hidden_link_keys_deep( $data, int $depth = 0 ) {
+            if ( !is_array( $data ) || $depth > 6 ){
+                return $data;
+            }
+            $data = self::remove_hidden_link_keys( $data );
+            foreach ( $data as $key => $value ){
+                if ( is_array( $value ) ){
+                    $data[$key] = self::remove_hidden_link_keys_deep( $value, $depth + 1 );
+                }
+            }
+            return $data;
+        }
+
         public static function get_public_key_meta_key( $magic_url_root, $magic_url_type ){
             return $magic_url_root . '_' . $magic_url_type . '_magic_key';
         }
