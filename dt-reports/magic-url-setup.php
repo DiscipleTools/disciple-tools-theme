@@ -58,9 +58,10 @@ class DT_Magic_URL_Setup {
             $record = DT_Posts::get_post( $post_type, get_the_ID() );
             $can_see_link_keys = DT_Magic_URL::can_see_link_keys( (int) get_the_ID() );
             if ( !$can_see_link_keys ){
-                ?>
-                <p><?php esc_html_e( 'Only this user or an administrator can see these links.', 'disciple_tools' ) ?></p>
-                <?php
+                $links_note = DT_Magic_URL::is_user_contact( (int) get_the_ID() )
+                    ? __( 'Only this user or an administrator can see these links.', 'disciple_tools' )
+                    : __( 'Only people who can edit this contact can see these links.', 'disciple_tools' );
+                echo '<p>' . esc_html( $links_note ) . '</p>';
             }
             foreach ( $magic_link_apps as $app_root => $app_types ){
                 foreach ( $app_types as $app_type => $app_value ){

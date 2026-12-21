@@ -553,8 +553,16 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
         }
 
         /**
+         * Whether a contact belongs to a D.T user.
+         */
+        public static function is_user_contact( int $post_id ): bool {
+            return !empty( get_post_meta( $post_id, 'corresponds_to_user', true ) ) || get_post_meta( $post_id, 'type', true ) === 'user';
+        }
+
+        /**
          * A link on a user's contact reaches what that user can reach,
          * so only that user or someone who manages D.T may see its key.
+         * On other contacts, anyone who can edit the contact may see it.
          *
          * @param int $post_id
          * @return bool
@@ -563,12 +571,11 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
             if ( get_post_type( $post_id ) !== 'contacts' ){
                 return true;
             }
-            $contact_user_id = (int) get_post_meta( $post_id, 'corresponds_to_user', true );
-            if ( !$contact_user_id && get_post_meta( $post_id, 'type', true ) !== 'user' ){
-                return true;
+            if ( !self::is_user_contact( $post_id ) ){
+                return DT_Posts::can_update( 'contacts', $post_id );
             }
             $user_id = get_current_user_id();
-            return current_user_can( 'manage_dt' ) || ( $user_id && $contact_user_id === $user_id );
+            return current_user_can( 'manage_dt' ) || ( $user_id && (int) get_post_meta( $post_id, 'corresponds_to_user', true ) === $user_id );
         }
 
         /**
