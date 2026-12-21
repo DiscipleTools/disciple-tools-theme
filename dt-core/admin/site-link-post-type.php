@@ -237,7 +237,7 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
             // challenge ip address
             $keys = self::get_site_keys();
             if ( ! empty( $keys[$decrypted_key]['approved_ip_address'] ) ) {
-                $valid_ip_address = self::verify_ip_address();
+                $valid_ip_address = self::verify_ip_address( $decrypted_key );
                 if ( ! $valid_ip_address ) {
                     dt_write_log( __METHOD__ . ': Failed approved ip address challenge' );
                     return false;
@@ -299,7 +299,7 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
          *
          * @return bool
          */
-        public static function verify_ip_address() {
+        public static function verify_ip_address( $site_key = null ) {
             $requester_ip_address = self::get_real_ip_address();
 
             if ( empty( $requester_ip_address ) ) {
@@ -308,6 +308,9 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
             }
 
             $keys = self::get_site_keys();
+            if ( $site_key !== null ) {
+                $keys = isset( $keys[ $site_key ] ) ? [ $keys[ $site_key ] ] : [];
+            }
             foreach ( $keys as $array ) {
                 if ( $requester_ip_address === $array['approved_ip_address'] ) {
                     return true;
