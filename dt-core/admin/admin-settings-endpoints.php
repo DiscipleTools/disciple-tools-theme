@@ -1191,6 +1191,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         $installed_plugins = get_plugins();
         foreach ( $installed_plugins as $index => $plugin ) {
             if ( $plugin['TextDomain'] === $plugin_slug ) {
+                if ( is_multisite() && is_network_only_plugin( $index ) && !current_user_can( 'manage_network_plugins' ) ) {
+                    return new WP_Error( __METHOD__, 'Only a network administrator can activate this plugin', [ 'status' => 403 ] );
+                }
                 activate_plugin( $index );
                 return true;
             }
@@ -1501,6 +1504,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         $installed_plugins = get_plugins();
         foreach ( $installed_plugins as $index => $plugin ) {
             if ( $plugin['TextDomain'] === $plugin_slug ) {
+                if ( is_plugin_active_for_network( $index ) && !current_user_can( 'manage_network_plugins' ) ) {
+                    return new WP_Error( __METHOD__, 'Only a network administrator can deactivate this plugin', [ 'status' => 403 ] );
+                }
                 deactivate_plugins( $index );
                 return true;
             }
