@@ -1254,7 +1254,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             if ( method_exists( $this, $func ) ){
                 $result = $this->$func();
             }
-            if ( $result ) {
+            if ( $result && !is_wp_error( $result ) ) {
                 ?>
                 <?php foreach ( $this->steps as $index => $label ) :
                     if ( $index <= $step ) : ?>
@@ -1527,12 +1527,22 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         public function process_step_16() {
             dt_write_log( __METHOD__ );
             global $wpdb;
-            $wpdb->query("
-                DROP TABLE IF EXISTS `$wpdb->dt_location_grid`
-            ");
-            $wpdb->query("
-                RENAME TABLE `{$wpdb->prefix}dt_location_grid_upgrade` TO `$wpdb->dt_location_grid`;
-            ");
+            $new_table = $wpdb->prefix . 'dt_location_grid_upgrade';
+            $old_table = $wpdb->prefix . 'dt_location_grid_old';
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $new_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table`" );
+            $live_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$wpdb->dt_location_grid`" );
+            if ( !$new_count || $new_count < $live_count ){
+                return new WP_Error( __METHOD__, 'The new location grid is incomplete. The current one was kept.' );
+            }
+            // both renames happen together, so there is always a live table
+            $wpdb->query( "DROP TABLE IF EXISTS `$old_table`" );
+            $renamed = $wpdb->query( "RENAME TABLE `$wpdb->dt_location_grid` TO `$old_table`, `$new_table` TO `$wpdb->dt_location_grid`" );
+            if ( $renamed === false ){
+                return new WP_Error( __METHOD__, 'The location grid could not be replaced. The current one was kept.' );
+            }
+            $wpdb->query( "DROP TABLE IF EXISTS `$old_table`" );
+            // phpcs:enable
             $wpdb->query( "UPDATE $wpdb->dt_location_grid SET level = '0' WHERE level is NULL AND level_name = 'admin0'" );
             return true;
         }
