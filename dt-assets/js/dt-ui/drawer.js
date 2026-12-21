@@ -175,6 +175,11 @@ export class Drawer {
   // Runs for every close, including ones the browser does itself
   // (<form method="dialog">, close watcher).
   _afterClose() {
+    // The close event is dispatched asynchronously. If the drawer was opened
+    // again in the meantime, this close is stale: leave the open state alone.
+    if (this.element.open) {
+      return;
+    }
     this.element.classList.remove(OPEN_CLASS);
     this._cancelClose();
     document.documentElement.classList.remove(HTML_OPEN_CLASS);
@@ -206,10 +211,17 @@ export class Drawer {
   }
 
   destroy() {
-    this.close(true);
     this.element.removeEventListener('cancel', this._onCancel);
     this.element.removeEventListener('click', this._onClick);
     this.element.removeEventListener('close', this._onNativeClose);
+    // Clean up right away: the close event fires asynchronously, after its
+    // listener is gone, so _afterClose would otherwise never run and leave
+    // the page scroll-locked.
+    if (this.element.open) {
+      this._cancelClose();
+      this.element.close();
+      this._afterClose();
+    }
     if (this._mql) {
       if (typeof this._mql.removeEventListener === 'function') {
         this._mql.removeEventListener('change', this._onMediaChange);

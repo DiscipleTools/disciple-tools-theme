@@ -225,10 +225,6 @@ dialog.dt-drawer {
       background: #eee;
     }
 
-    &[aria-current='page'] {
-      border-color: $dt-nav-color;
-    }
-
     .dt-mobile-nav__avatar {
       color: $dt-nav-color;
       font-size: 2.25rem;
@@ -239,12 +235,6 @@ dialog.dt-drawer {
       flex: 1;
       flex-direction: column;
       min-width: 0;
-    }
-
-    .dt-mobile-nav__profile-hint {
-      color: $muted-color;
-      font-size: 0.8125rem;
-      font-weight: 400;
     }
 
     .dt-mobile-nav__chevron {

@@ -25,20 +25,55 @@ if ( !empty( $dt_mobile_custom_logo_url ) ) {
     $dt_mobile_logo_url = $dt_mobile_custom_logo_url;
 }
 
-// Mark the menu item for the current page (and its sub-pages) with aria-current.
+// Mark the menu item for the current page (or its closest parent) with
+// aria-current. Only the closest match counts: on /contacts/new a
+// "contacts/new" item is current, not "Contacts" as well.
 $dt_mobile_current_path = dt_get_url_path( true );
-$dt_mobile_is_current = function ( $link ) use ( $dt_mobile_current_path ) {
+$dt_mobile_link_path = function ( $link ) {
     if ( empty( $link ) || '#' === $link ) {
+        return null;
+    }
+    return untrailingslashit( trim( str_replace( get_site_url(), '', strtok( $link, '?' ) ), '/' ) );
+};
+$dt_mobile_path_matches = function ( $path ) use ( $dt_mobile_current_path ) {
+    if ( null === $path ) {
         return false;
     }
-    $path = untrailingslashit( trim( str_replace( get_site_url(), '', strtok( $link, '?' ) ), '/' ) );
     if ( '' === $path ) {
         return '' === $dt_mobile_current_path;
     }
     return $dt_mobile_current_path === $path || 0 === strpos( $dt_mobile_current_path . '/', $path . '/' );
 };
-$dt_mobile_aria_current = function ( $link ) use ( $dt_mobile_is_current ) {
-    return $dt_mobile_is_current( $link ) ? ' aria-current="page"' : '';
+$dt_mobile_links = [];
+foreach ( $dt_nav_tabs['main'] as $dt_main_tab ) {
+    if ( !empty( $dt_main_tab['hidden'] ) ) {
+        continue;
+    }
+    $dt_mobile_links[] = $dt_main_tab['link'] ?? '';
+    foreach ( $dt_main_tab['submenu'] ?? [] as $dt_nav_submenu ) {
+        if ( empty( $dt_nav_submenu['hidden'] ) ) {
+            $dt_mobile_links[] = $dt_nav_submenu['link'] ?? '';
+        }
+    }
+}
+if ( isset( $dt_nav_tabs['admin']['notifications']['hidden'] ) && empty( $dt_nav_tabs['admin']['notifications']['hidden'] ) ) {
+    $dt_mobile_links[] = $dt_nav_tabs['admin']['notifications']['link'] ?? site_url( '/notifications/' );
+}
+foreach ( $dt_nav_tabs['admin']['settings']['submenu'] ?? [] as $dt_nav_submenu ) {
+    if ( empty( $dt_nav_submenu['hidden'] ) ) {
+        $dt_mobile_links[] = $dt_nav_submenu['link'] ?? '';
+    }
+}
+$dt_mobile_current_match = null;
+foreach ( $dt_mobile_links as $dt_mobile_link ) {
+    $dt_mobile_path = $dt_mobile_link_path( $dt_mobile_link );
+    if ( $dt_mobile_path_matches( $dt_mobile_path ) && ( null === $dt_mobile_current_match || strlen( $dt_mobile_path ) > strlen( $dt_mobile_current_match ) ) ) {
+        $dt_mobile_current_match = $dt_mobile_path;
+    }
+}
+$dt_mobile_aria_current = function ( $link ) use ( $dt_mobile_link_path, $dt_mobile_current_match ) {
+    $path = $dt_mobile_link_path( $link );
+    return ( null !== $path && $path === $dt_mobile_current_match ) ? ' aria-current="page"' : '';
 };
 ?>
 <dialog id="off-canvas" class="dt-drawer dt-mobile-nav" data-dt-drawer data-close-media="(min-width: 40em)"
