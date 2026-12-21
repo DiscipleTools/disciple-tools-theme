@@ -403,7 +403,7 @@ Thanks!', 'disciple_tools' );
                                     }
                                 })
                             } else {
-                                const newHash = window.sha256( Date.now() );
+                                const newHash = Array.from( window.crypto.getRandomValues( new Uint8Array( 32 ) ), b => b.toString( 16 ).padStart( 2, '0' ) ).join( '' );
                                 window.API.update_post(
                                     post_type,
                                     post_id, {[key]: newHash}
