@@ -317,7 +317,8 @@ class DT_User_Management
             $user_response['user_fields'] = dt_build_user_fields_display( $dt_user_meta );
 
             // Capture any associated magic links.
-            foreach ( dt_get_registered_types() ?? [] as $app_root => $app_types ) {
+            $can_see_app_links = current_user_can( 'manage_dt' ) || (int) $user_id === get_current_user_id();
+            foreach ( $can_see_app_links ? ( dt_get_registered_types() ?? [] ) : [] as $app_root => $app_types ) {
                 foreach ( $app_types as $app_type => $app_value ) {
                     if ( isset( $app_value['label'], $app_value['meta_key'], $app_value['post_type'] ) ) {
                         $user_response['magic_links'][$app_value['meta_key']] = [
