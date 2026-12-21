@@ -891,8 +891,23 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         return false;
     }
 
+    private static function sanitize_display_text( array $params, array $keys ): array {
+        if ( current_user_can( 'unfiltered_html' ) ){
+            return $params;
+        }
+        foreach ( $keys as $key ){
+            if ( isset( $params[$key] ) && is_string( $params[$key] ) ){
+                $params[$key] = sanitize_text_field( $params[$key] );
+            }
+        }
+        return $params;
+    }
+
     public static function new_field( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'new_field_name' ] );
+        if ( isset( $post_submission['connection_field_options'] ) && is_array( $post_submission['connection_field_options'] ) ){
+            $post_submission['connection_field_options'] = self::sanitize_display_text( $post_submission['connection_field_options'], [ 'reverse_connection_name', 'other_field_name' ] );
+        }
         if ( isset( $post_submission['new_field_name'], $post_submission['new_field_type'], $post_submission['post_type'] ) ){
             $post_type = $post_submission['post_type'];
             $field_type = $post_submission['new_field_type'];
@@ -1018,7 +1033,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function new_field_option( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'field_option_name', 'field_option_description', 'field_option_icon' ] );
         if ( isset( $post_submission['post_type'], $post_submission['tile_key'], $post_submission['field_key'], $post_submission['field_option_name'] ) ) {
             $field_key = $post_submission['field_key'];
             $post_type = $post_submission['post_type'];
@@ -1050,7 +1065,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function edit_field_option( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'new_field_option_label', 'new_field_option_description', 'field_option_icon' ] );
         if ( !isset( $post_submission['post_type'], $post_submission['tile_key'], $post_submission['field_key'], $post_submission['field_option_key'], $post_submission['new_field_option_label'] ) ) {
             return new WP_Error( __METHOD__, __( 'Missing required parameters', 'disciple_tools' ), [ 'status' => 400 ] );
         }
@@ -1266,7 +1281,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function edit_field( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'custom_name', 'field_description', 'field_icon' ] );
 
         if ( !isset( $post_submission['post_type'], $post_submission['field_key'] ) ) {
             return false;
