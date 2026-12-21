@@ -1423,13 +1423,12 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 curl_close( $ch_start );
 
                 $zip = new ZipArchive();
-                if ( $zip->open( $local_zip_path ) != 'true' )
-                {
+                if ( $zip->open( $local_zip_path ) === true ) {
+                    $zip->extractTo( $local_download_dir_path );
+                    $zip->close();
+                } else {
                     error_log( 'Error :- Unable to open the Zip File' );
                 }
-
-                $zip->extractTo( $local_download_dir_path );
-                $zip->close();
             }
 
             // pass 2
@@ -1455,12 +1454,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 curl_close( $ch_start );
             }
 
-            if ( $local_unzipped_path ) {
-                return $local_unzipped_path;
-            } else {
-                echo 'Error in step 2';
-                die();
+            clearstatcache();
+            if ( !file_exists( $local_unzipped_path ) || filesize( $local_unzipped_path ) === 0 ) {
+                return new WP_Error( __METHOD__, 'Failed to download ' . $file_name );
             }
+            return $local_unzipped_path;
         }
         public function process_step_2() {
             dt_write_log( __METHOD__ );
@@ -1517,10 +1515,13 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         public function process_step_15() {
             dt_write_log( __METHOD__ );
             global $wpdb;
-            $wpdb->query("
+            $copied = $wpdb->query("
                 INSERT INTO {$wpdb->prefix}dt_location_grid_upgrade
                 SELECT * FROM $wpdb->dt_location_grid WHERE grid_id >= 1000000000
             ");
+            if ( $copied === false && $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->dt_location_grid ) ) ) ) {
+                return new WP_Error( __METHOD__, 'Failed to copy the custom locations' );
+            }
 
             return true;
         }
@@ -1533,13 +1534,15 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             $new_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table`" );
             $live_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$wpdb->dt_location_grid`" );
             if ( !$new_count || $new_count < $live_count ){
-                return new WP_Error( __METHOD__, 'The new location grid is incomplete. The current one was kept.' );
+                return new WP_Error( __METHOD__, 'The new location grid is incomplete, so the current one was not replaced.' );
             }
+            $has_live_table = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->dt_location_grid ) ) );
             // both renames happen together, so there is always a live table
             $wpdb->query( "DROP TABLE IF EXISTS `$old_table`" );
-            $renamed = $wpdb->query( "RENAME TABLE `$wpdb->dt_location_grid` TO `$old_table`, `$new_table` TO `$wpdb->dt_location_grid`" );
+            $rename_live = $has_live_table ? "`$wpdb->dt_location_grid` TO `$old_table`," : '';
+            $renamed = $wpdb->query( "RENAME TABLE $rename_live `$new_table` TO `$wpdb->dt_location_grid`" );
             if ( $renamed === false ){
-                return new WP_Error( __METHOD__, 'The location grid could not be replaced. The current one was kept.' );
+                return new WP_Error( __METHOD__, 'The location grid could not be replaced.' );
             }
             $wpdb->query( "DROP TABLE IF EXISTS `$old_table`" );
             // phpcs:enable
@@ -1568,7 +1571,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
 
         public function install_upgrade_db_file( $file ) {
             global $wpdb;
+            if ( is_wp_error( $file ) ) {
+                return $file;
+            }
             $fp = fopen( $file, 'r' );
+            $row_count = 0;
 
             $query = "INSERT IGNORE INTO `{$wpdb->prefix}dt_location_grid_upgrade` VALUES ";
 
@@ -1582,6 +1589,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 $data_sql = $this->dt_array_to_sql( $data );
 
                 if ( isset( $data[24] ) ) {
+                    $row_count++;
                     $query .= " ( $data_sql ), ";
                 }
                 if ( $count === 500 ) {
@@ -1603,6 +1611,9 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 if ( $result === false ) {
                     return new WP_Error( __METHOD__, 'Failed query 2', [ 'error', $result ] );
                 }
+            }
+            if ( $row_count === 0 ) {
+                return new WP_Error( __METHOD__, 'No locations found in the downloaded file' );
             }
 
             return true;
