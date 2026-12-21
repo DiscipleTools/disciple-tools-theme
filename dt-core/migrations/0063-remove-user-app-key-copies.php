@@ -18,21 +18,23 @@ class Disciple_Tools_Migration_0063 extends Disciple_Tools_Migration {
         } ) );
         $contact_app_keys_sql = dt_array_to_sql( $contact_app_keys ?: [ 'none' ] );
 
+        $declared_keys_sql = dt_array_to_sql( Disciple_Tools_Users::get_declared_app_keys() ?: [ 'none' ] );
+
         // only rows that match the user's own key, so keys that belong to the contact are kept
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query( $wpdb->prepare( "
             DELETE pm FROM $wpdb->postmeta pm
             INNER JOIN $wpdb->postmeta cu ON ( cu.post_id = pm.post_id AND cu.meta_key = 'corresponds_to_user' )
             INNER JOIN $wpdb->usermeta um ON ( um.user_id = cu.meta_value AND um.meta_key = CONCAT( %s, pm.meta_key ) AND um.meta_value = pm.meta_value )
-            WHERE pm.meta_key LIKE %s
+            WHERE ( pm.meta_key LIKE %s OR pm.meta_key IN ( $declared_keys_sql ) )
             AND pm.meta_key NOT IN ( $contact_app_keys_sql )
         ", $wpdb->get_blog_prefix(), $magic_key_like ) );
-        // phpcs:enable
 
         $wpdb->query( $wpdb->prepare( "
             DELETE FROM $wpdb->dt_activity_log
-            WHERE meta_key LIKE %s
+            WHERE meta_key LIKE %s OR meta_key IN ( $declared_keys_sql )
         ", $magic_key_like ) );
+        // phpcs:enable
     }
 
     public function down() {

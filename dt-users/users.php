@@ -1037,6 +1037,13 @@ class Disciple_Tools_Users
         }
     }
 
+    /**
+     * Keys of user links that plugins handle without registering a magic link type.
+     */
+    public static function get_declared_app_keys(): array {
+        return (array) apply_filters( 'dt_user_app_keys', [ 'personal_migration_app_export' ] );
+    }
+
     private static function is_contact_app( string $app_key ): bool {
         return ( DT_Magic_URL::registered_types_static( true )[$app_key]['post_type'] ?? '' ) === 'contacts';
     }
@@ -1062,8 +1069,7 @@ class Disciple_Tools_Users
             return false;
         }
         $registered_post_type = DT_Magic_URL::registered_types_static( true )[$app_key]['post_type'] ?? '';
-        $declared_keys = apply_filters( 'dt_user_app_keys', [ 'personal_migration_app_export' ] );
-        return in_array( $registered_post_type, [ 'user', 'contacts' ], true ) || in_array( $app_key, $declared_keys, true );
+        return in_array( $registered_post_type, [ 'user', 'contacts' ], true ) || in_array( $app_key, self::get_declared_app_keys(), true );
     }
 
     /**

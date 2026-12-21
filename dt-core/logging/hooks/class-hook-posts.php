@@ -125,7 +125,7 @@ class Disciple_Tools_Hook_Posts extends Disciple_Tools_Hook_Base {
             return;
         }
         // magic link keys are credentials and are never logged
-        if ( strpos( $meta_key, '_magic_key' ) !== false ) {
+        if ( DT_Magic_URL::is_link_key( $meta_key ) ) {
             return;
         }
         // neither are the secrets of a site link

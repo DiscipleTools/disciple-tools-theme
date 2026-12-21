@@ -589,7 +589,15 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
             if ( $registered_keys === null ){
                 $registered_keys = self::registered_types_static( true );
             }
-            return isset( $registered_keys[$key] );
+            return isset( $registered_keys[$key] ) || in_array( $key, Disciple_Tools_Users::get_declared_app_keys(), true );
+        }
+
+        /**
+         * SQL condition for meta rows that don't hold a magic link key.
+         */
+        public static function get_not_link_key_sql( string $column ): string {
+            $keys = array_merge( array_keys( self::registered_types_static( true ) ), Disciple_Tools_Users::get_declared_app_keys() );
+            return "( $column NOT LIKE '%\\_magic\\_key%' AND $column NOT IN ( " . dt_array_to_sql( $keys ) . ' ) )';
         }
 
         /**
