@@ -256,7 +256,7 @@ class DT_User_Management
 
         global $wpdb;
         $user = get_user_by( 'ID', $user_id );
-        if ( ! $user ) {
+        if ( ! $user || ( $user->ID !== get_current_user_id() && !is_user_member_of_blog( $user->ID ) ) ) {
             return new WP_Error( __METHOD__, 'No User', [ 'status' => 400 ] );
         }
 

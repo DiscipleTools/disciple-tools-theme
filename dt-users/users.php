@@ -30,10 +30,8 @@ class Disciple_Tools_Users
     public static function can_update( int $user_id ){
         if ( get_current_user_id() === $user_id ){
             return true;
-        } else if ( current_user_can( 'list_users' ) ){
-            return true;
         }
-        return false;
+        return current_user_can( 'list_users' ) && is_user_member_of_blog( $user_id );
     }
 
     /**
@@ -42,12 +40,7 @@ class Disciple_Tools_Users
      * @return bool
      */
     public static function can_view( int $user_id ){
-        if ( get_current_user_id() === $user_id ){
-            return true;
-        } else if ( current_user_can( 'list_users' ) ){
-            return true;
-        }
-        return false;
+        return self::can_update( $user_id );
     }
 
     /**
