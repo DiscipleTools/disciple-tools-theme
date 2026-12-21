@@ -732,7 +732,16 @@ class DT_Posts extends Disciple_Tools_Posts {
             unset( $search_and_filter_query['fields_to_return'] );
         }
         if ( isset( $search_and_filter_query['dt_recent'] ) ){
+            if ( $check_permissions && !self::can_access( $post_type ) ){
+                return new WP_Error( __FUNCTION__, 'You do not have access to these', [ 'status' => 403 ] );
+            }
             $data = self::get_recently_viewed_posts( $post_type );
+            if ( $check_permissions ){
+                $data['posts'] = array_values( array_filter( $data['posts'], function ( $post ) use ( $post_type ) {
+                    return self::can_view( $post_type, (int) $post->ID );
+                } ) );
+                $data['total'] = count( $data['posts'] );
+            }
         } else {
             $data = self::search_viewable_post( $post_type, $search_and_filter_query, $check_permissions );
         }

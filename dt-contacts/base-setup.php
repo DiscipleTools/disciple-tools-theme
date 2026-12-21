@@ -591,7 +591,7 @@ class DT_Contacts_Base {
     public function dt_post_create_fields( $fields, $post_type ){
         if ( $post_type === 'contacts' ){
             if ( !isset( $fields['type'] ) && isset( $fields['additional_meta']['created_from'] ) ){
-                $from_post = DT_Posts::get_post( 'contacts', $fields['additional_meta']['created_from'], true, false );
+                $from_post = DT_Posts::get_post( 'contacts', $fields['additional_meta']['created_from'] );
                 if ( !is_wp_error( $from_post ) && isset( $from_post['type']['key'] ) ){
                     switch ( $from_post['type']['key'] ){
                         case 'personal':
