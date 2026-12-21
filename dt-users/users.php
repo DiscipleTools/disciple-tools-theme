@@ -1023,6 +1023,23 @@ class Disciple_Tools_Users
         }
     }
 
+    private static function is_contact_app( string $app_key ): bool {
+        return ( DT_Magic_URL::registered_types_static( true )[$app_key]['post_type'] ?? '' ) === 'contacts';
+    }
+
+    /**
+     * The key of the user's link to an app, or an empty string when the app is off. Links to contact apps are looked up
+     * on the user's contact.
+     */
+    public static function get_app_key( int $user_id, string $app_key ): string {
+        if ( self::is_contact_app( $app_key ) ) {
+            $contact_id = self::get_contact_for_user( $user_id );
+            return is_int( $contact_id ) ? (string) get_post_meta( $contact_id, $app_key, true ) : '';
+        }
+        $key = get_user_option( $app_key, $user_id );
+        return is_string( $key ) && $key !== '0' ? $key : '';
+    }
+
     /**
      * Whether a key can be switched on and off for a user: a registered user or contact app, or a key a plugin declares.
      */
@@ -1044,13 +1061,14 @@ class Disciple_Tools_Users
      */
     public static function app_switch( int $user_id, string $preference_key ) {
 
-        $value = get_user_option( $preference_key, $user_id );
+        $value = self::get_app_key( $user_id, $preference_key );
         $hash = dt_create_unique_key();
 
         $contact = self::get_contact_for_user( $user_id );
+        $contact = is_int( $contact ) ? $contact : null;
 
         // Links to contact apps are looked up on the contact, so the key is kept there too.
-        $is_contact_app = ( DT_Magic_URL::registered_types_static( true )[$preference_key]['post_type'] ?? '' ) === 'contacts';
+        $is_contact_app = self::is_contact_app( $preference_key );
         if ( $is_contact_app ) {
             if ( empty( $contact ) || get_post_type( $contact ) !== 'contacts' ) {
                 return [
@@ -1058,10 +1076,9 @@ class Disciple_Tools_Users
                     'message' => 'This user has no contact record.'
                 ];
             }
-            $value = $value ?: get_post_meta( $contact, $preference_key, true );
         }
 
-        if ( $value === '' || $value === false || $value === '0' ){
+        if ( $value === '' ){
             $status = update_user_option( $user_id, $preference_key, $hash );
             if ( $is_contact_app ) {
                 update_post_meta( $contact, $preference_key, $hash );
@@ -1464,10 +1481,11 @@ class Disciple_Tools_Users
         $apps = [];
         foreach ( apply_filters( 'dt_settings_apps_list', [] ) ?? [] as $app_key => $app_value ) {
             if ( $app_value['settings_display'] ?? true ) {
+                $app_user_key = self::get_app_key( get_current_user_id(), $app_key );
                 $apps[] = [
                     'label'       => $app_value['label'],
                     'description' => $app_value['description'],
-                    'link'        => get_user_option( $app_key ) ? trailingslashit( trailingslashit( site_url() ) . $app_value['url_base'] ) . get_user_option( $app_key ) : ''
+                    'link'        => $app_user_key ? trailingslashit( trailingslashit( site_url() ) . $app_value['url_base'] ) . $app_user_key : ''
                 ];
             }
         }
