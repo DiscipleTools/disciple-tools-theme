@@ -51,6 +51,13 @@ class DT_Posts extends Disciple_Tools_Posts {
      * CRUD
      */
 
+    private static function can_set_user_link_fields( string $post_type, array $fields ): bool {
+        if ( $post_type !== 'contacts' || ( !array_key_exists( 'corresponds_to_user', $fields ) && !array_key_exists( 'corresponds_to_user_name', $fields ) ) ){
+            return true;
+        }
+        return current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
+    }
+
     /**
      * Create a post
      * For fields format See https://github.com/DiscipleTools/disciple-tools-theme/wiki/Contact-Fields-Format
@@ -67,6 +74,9 @@ class DT_Posts extends Disciple_Tools_Posts {
     public static function create_post( string $post_type, array $fields, bool $silent = false, bool $check_permissions = true, $args = [] ){
         if ( $check_permissions && !self::can_create( $post_type ) ){
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
+        }
+        if ( $check_permissions && !self::can_set_user_link_fields( $post_type, $fields ) ){
+            return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
         }
         $initial_fields = $fields;
         $post_settings = self::get_post_settings( $post_type );
@@ -420,6 +430,9 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
         if ( get_post_type( $post_id ) !== $post_type ){
             return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
+        }
+        if ( $check_permissions && !self::can_set_user_link_fields( $post_type, $fields ) ){
+            return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
         }
         //check to see if we want to update this record.
         $continue = apply_filters( 'dt_update_post_check_proceed', true, $fields, $post_type );
