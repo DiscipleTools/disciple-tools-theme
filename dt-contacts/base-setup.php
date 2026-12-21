@@ -907,6 +907,10 @@ class DT_Contacts_Base {
                     $activity->old_value = 0;
                 }
             }
+            $restricted = DT_Posts::check_restricted_fields( 'contacts', [ $activity->meta_key => $activity->old_value ?? '' ], (int) $contact_id );
+            if ( is_wp_error( $restricted ) ) {
+                return $restricted;
+            }
             update_post_meta( $contact_id, $activity->meta_key, $activity->old_value ?? '' );
             return DT_Posts::get_post( 'contacts', $contact_id );
         } else {

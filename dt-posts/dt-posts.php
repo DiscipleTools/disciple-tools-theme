@@ -2355,6 +2355,13 @@ class DT_Posts extends Disciple_Tools_Posts {
             return [];
         }
 
+        // The revert saves with permission checks off, so leave out what the user may not change.
+        foreach ( $post_updates as $field_key => $value ){
+            if ( is_wp_error( self::check_restricted_fields( $post_type, [ $field_key => $value ], $post_id ) ) ){
+                unset( $post_updates[$field_key] );
+            }
+        }
+
         // Ensure revert activity carried out by Revert Bot, with sufficient permissions.
         $current_user_id = get_current_user_id();
         wp_set_current_user( 0 );
