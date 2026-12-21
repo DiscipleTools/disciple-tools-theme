@@ -433,12 +433,17 @@ class DT_Duplicate_Checker_And_Merging {
         return false;
     }
 
+    private static function get_duplicate_data( array $post ): array {
+        $duplicate_data = DT_Posts::unserialize_without_objects( $post['duplicate_data'] ?? [] );
+        return is_array( $duplicate_data ) ? $duplicate_data : [];
+    }
+
     public static function dismiss_duplicate( $post_type, int $post_id, int $dismiss_id ) {
         $post = DT_Posts::get_post( $post_type, $post_id );
         if ( is_wp_error( $post ) ){
             return $post;
         }
-        $duplicate_data = isset( $post['duplicate_data'] ) ? ( is_array( $post['duplicate_data'] ) ? $post['duplicate_data'] : unserialize( $post['duplicate_data'] ) ) : [];
+        $duplicate_data = self::get_duplicate_data( $post );
         if ( !in_array( $dismiss_id, $duplicate_data['override'] ?? [] ) ) {
             $duplicate_data['override'][] = $dismiss_id;
         }
@@ -450,7 +455,7 @@ class DT_Duplicate_Checker_And_Merging {
         if ( is_wp_error( $post ) ){
             return $post;
         }
-        $duplicate_data = isset( $post['duplicate_data'] ) ? ( is_array( $post['duplicate_data'] ) ? $post['duplicate_data'] : unserialize( $post['duplicate_data'] ) ) : [];
+        $duplicate_data = self::get_duplicate_data( $post );
         $possible_duplicates = self::ids_of_non_dismissed_duplicates( $post_type, $post_id, false );
 
         foreach ( $possible_duplicates['ids'] as $dup_id ){
