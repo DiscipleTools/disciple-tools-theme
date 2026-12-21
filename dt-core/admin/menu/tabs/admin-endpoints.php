@@ -135,7 +135,8 @@ class DT_Admin_Endpoints {
                 foreach ( $option_translations as $option ){
                     $option_key = $option['option_key'];
 
-                    if ( !empty( $option_key ) ){
+                    $current_options = DT_Posts::get_post_field_settings( $post_type, false, true )[$field_id]['default'] ?? [];
+                    if ( !empty( $option_key ) && Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( $current_options, $option_key ) ){
                         $defaults[$option_key] = [];
                         if ( !empty( $custom_field['default'][$option_key]['label'] ) ) {
                             $defaults[$option_key]['label'] = $custom_field['default'][$option_key]['label'];

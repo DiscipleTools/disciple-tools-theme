@@ -290,7 +290,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                                     $existing_tile_options[$post_type] = [];
                                 }
 
-                                $existing_tile_options[$post_type][$tile] = $import_config['dt_settings'][$uploaded_config_setting_keys[$tiles_settings_key]]['values'][$post_type][$tile];
+                                $existing_tile_options[$post_type][$tile] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $import_config['dt_settings'][$uploaded_config_setting_keys[$tiles_settings_key]]['values'][$post_type][$tile] );
 
                                 // Capture tile id, to signal a successful import.
                                 $response[$post_type]['tiles'][] = $tile;
@@ -318,7 +318,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                         if ( !isset( $existing_field_options[$post_type] ) ){
                             $existing_field_options[$post_type] = [];
                         }
-                        $existing_field_options[$post_type][$field] = $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field];
+                        $existing_field_options[$post_type][$field] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field] );
 
                         // Capture field id, to signal a successful import.
                         $response[$post_type]['fields'][] = $field;

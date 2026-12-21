@@ -374,7 +374,7 @@ function refreshFieldValueEntryElement(details = null, callback = null) {
       let options_html = `<option value="">[ ${window.SHAREDFUNCTIONS.escapeHTML(window.dtMetricsProject.translations['post_field_select_any_activity_label'])} ]</option>`;
       Object.entries(field_settings[field_id]['default']).forEach(
         ([key, option]) => {
-          options_html += `<option value="${key}">${option['label']}</option>`;
+          options_html += `<option value="${window.SHAREDFUNCTIONS.escapeHTML(key)}">${window.SHAREDFUNCTIONS.escapeHTML(option['label'])}</option>`;
         },
       );
       entry_div.html(

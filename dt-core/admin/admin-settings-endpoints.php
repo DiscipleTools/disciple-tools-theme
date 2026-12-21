@@ -381,7 +381,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function create_new_post_type( WP_REST_Request $request ){
-        $params = $request->get_params();
+        $params = self::sanitize_display_text( $request->get_params(), [ 'single', 'plural' ] );
         $response = [];
         if ( isset( $params['key'], $params['single'], $params['plural'] ) ){
             $key = dt_create_field_key( $params['key'] );
@@ -431,7 +431,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function update_post_type( WP_REST_Request $request ){
-        $params = $request->get_params();
+        $params = self::sanitize_display_text( $request->get_params(), [ 'single', 'plural' ] );
         if ( !isset( $params['post_type'] ) ){
             return new WP_Error( __FUNCTION__, 'Missing post type', [ 'status' => 400 ] );
         }
@@ -680,7 +680,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function edit_tile( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'tile_label', 'tile_description' ] );
 
         $post_type = $post_submission['post_type'];
         $tile_options = dt_get_option( 'dt_custom_tiles' );
@@ -790,6 +790,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
                     }
                     $field_key = $post_submission['field_key'];
                     $field_option_key = $post_submission['field_option_key'];
+                    if ( !self::is_known_option_key( DT_Posts::get_post_field_settings( $post_type, false, true )[$field_key]['default'] ?? [], $field_option_key ) ) {
+                        return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
+                    }
                     $translated_element = $field_customizations[$post_type][$field_key]['default'][$field_option_key] ?? [];
                     break;
             }
@@ -920,9 +923,30 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     /**
+     * Sanitize imported tile or field settings at every level, by the same rule as settings saved one at a time.
+     */
+    public static function sanitize_imported_settings( $settings ) {
+        if ( current_user_can( 'unfiltered_html' ) || !is_array( $settings ) ){
+            return $settings;
+        }
+        $clean = [];
+        foreach ( $settings as $key => $value ){
+            if ( preg_match( '/["\'`]|<[a-z\/!]/i', (string) $key ) ){
+                continue;
+            }
+            if ( is_array( $value ) ){
+                $clean[$key] = self::sanitize_imported_settings( $value );
+            } else {
+                $clean[$key] = is_string( $value ) ? self::sanitize_display_text( [ $key => $value ], [ $key ] )[$key] : $value;
+            }
+        }
+        return $clean;
+    }
+
+    /**
      * An option the field already has, or a key that is safe to add. Some built-in keys, such as '<19', aren't.
      */
-    private static function is_known_option_key( $options, $key ): bool {
+    public static function is_known_option_key( $options, $key ): bool {
         return is_scalar( $key ) && ( ( is_array( $options ) && isset( $options[$key] ) ) || self::is_valid_option_key( $key ) );
     }
 
@@ -947,6 +971,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
 
             if ( !$field_key ){
                 return false;
+            }
+            if ( !is_string( $field_type ) || !isset( DT_Posts::get_field_types()[$field_type] ) ){
+                return new WP_Error( __METHOD__, 'Invalid field type', [ 'status' => 400 ] );
             }
 
             // Handle communication channel field type prefixes.
@@ -1400,8 +1427,8 @@ class Disciple_Tools_Admin_Settings_Endpoints {
             $custom_field['in_create_form'] = ( isset( $post_submission['visibility']['in_create_form'] ) && $post_submission['visibility']['in_create_form'] === true ) ? true : null;
 
             // Boolean Field Types: Checked by default
-            if ( isset( $post_submission['visibility']['checked_by_default'] ) ) {
-                $custom_field['default'] = $post_submission['visibility']['checked_by_default'];
+            if ( isset( $post_submission['visibility']['checked_by_default'] ) && ( $post_fields[$field_key]['type'] ?? '' ) === 'boolean' ) {
+                $custom_field['default'] = (bool) $post_submission['visibility']['checked_by_default'];
             }
 
             // Upload File Field Types: Field-specific options

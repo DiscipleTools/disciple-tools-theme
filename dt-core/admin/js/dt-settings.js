@@ -1111,7 +1111,7 @@ jQuery(document).ready(function ($) {
     let field_option_key = $(this).data('field-option-key');
     $(this).parent().append(`
         <div id="delete-confirmation-container" style="cursor: pointer;">
-            <svg id="delete-field-option-confirmation-confirm" data-field-key="${field_key}" data-field-option-key="${field_option_key}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <svg id="delete-field-option-confirmation-confirm" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
             <svg id="delete-confirmation-cancel" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </div>
     `);
@@ -1213,7 +1213,7 @@ jQuery(document).ready(function ($) {
         .then(function () {
           closeModal();
           let field_element = $(
-            `.sortable-field[data-key="${field_key}"] .field-settings-table-field-option[data-field-option-key="${field_option_key}"]`,
+            `.sortable-field[data-key="${field_key}"] .field-settings-table-field-option[data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
           );
           field_element.css('background', '#e14d43');
           field_element.fadeOut(500, function () {
@@ -1429,7 +1429,7 @@ jQuery(document).ready(function ($) {
     }
 
     let key_tag = `<span title="Field key" class="dt-tag dt-tag-grey">${field_key}</span>`;
-    let field_type_tag = `<span title="Field type" class="dt-tag dt-tag-teal">${window.field_settings.field_types[field_type]?.label || field_type.replace('_', ' ')}</span>`;
+    let field_type_tag = `<span title="Field type" class="dt-tag dt-tag-teal">${window.field_settings.field_types[field_type]?.label || dt_shared.escape(field_type.replace('_', ' '))}</span>`;
     let private_tag = ``;
     if (field_settings['private']) {
       private_tag = `<span title="The content of private fields can only be seen by the user who creates it and will not be shared with other DT users." class="dt-tag dt-tag-orange">Private Field</span>`;
@@ -1859,10 +1859,10 @@ jQuery(document).ready(function ($) {
 
     let delete_field_option_html_content = '';
     if (field_settings.is_custom || field_option.is_custom) {
-      delete_field_option_html_content = `<a id="delete-field-option-text" class="delete-text" data-field-key="${field_key}" data-field-option-key="${field_option_key}">Delete Field Option</a>`;
+      delete_field_option_html_content = `<a id="delete-field-option-text" class="delete-text" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Delete Field Option</a>`;
     }
 
-    let key_tag = `<span title="Field option key" class="dt-tag dt-tag-grey">${field_option_key}</span>`;
+    let key_tag = `<span title="Field option key" class="dt-tag dt-tag-grey">${dt_shared.escape(field_option_key)}</span>`;
 
     let modal_html_content = `
         <tr>
@@ -1887,7 +1887,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                   <input name="edit-option-label" id="new-option-name" type="text" value="${dt_shared.escape(field_option['label'])}" required>
-                  <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">
+                  <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">
                       <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                       (${translations_count})
                   </button>
@@ -1912,8 +1912,8 @@ jQuery(document).ready(function ($) {
               <td>
                   <div class="input-group">
                     <input name="edit-option-label" id="new-option-name" type="text" value="${dt_shared.escape(field_option['label'])}" required>
-                    <button class="button small" id="remove-custom-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">Remove Custom Label</button>
-                    <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">
+                    <button class="button small" id="remove-custom-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Remove Custom Label</button>
+                    <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${translations_count})
                     </button>
@@ -1931,7 +1931,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                     <input name="edit-option-description" id="new-option-description" type="text" value="${dt_shared.escape(option_description)}">
-                    <button class="button expand_translations" name="translate-description-button" data-translation-type="field-option-description" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">
+                    <button class="button expand_translations" name="translate-description-button" data-translation-type="field-option-description" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${description_translations_count})
                     </button>
@@ -1965,7 +1965,7 @@ jQuery(document).ready(function ($) {
             </td>
             <td>
                 <button class="button dt-admin-modal-box-close" type="button">Cancel</button>
-                <button class="button button-primary" type="submit" id="js-edit-field-option" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">Save</button>
+                <button class="button button-primary" type="submit" id="js-edit-field-option" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Save</button>
             </td>
         </tr>`;
     $('#modal-overlay-content-table').html(modal_html_content);
@@ -2691,14 +2691,14 @@ jQuery(document).ready(function ($) {
           field_option_key
         ] = result;
         let edited_field_option_element = $(
-          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${field_option_key}"]`,
+          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
         );
         edited_field_option_element.parent().removeClass('submenu-highlight');
         edited_field_option_element[0].innerText = new_field_option_label;
 
         //show or hide the hidden icon
         $(
-          `.field-settings-table-field-option[data-field-key=${field_key}][data-field-option-key="${field_option_key}"] .hidden-icon`,
+          `.field-settings-table-field-option[data-field-key=${field_key}][data-field-option-key="${dt_shared.escape(field_option_key)}"] .hidden-icon`,
         ).toggle(result.deleted);
         show_preview_tile(tile_key);
         closeModal();
@@ -2755,10 +2755,10 @@ jQuery(document).ready(function ($) {
         ];
 
         let edited_field_option_content_element = $(
-          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${field_option_key}"]`,
+          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
         );
         let edited_field_option_parent_element = $(
-          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${field_option_key}"]`,
+          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
         ).parent();
 
         edited_field_option_parent_element.removeClass('submenu-highlight');
@@ -2813,7 +2813,7 @@ jQuery(document).ready(function ($) {
     let translations_html = `
         <table class="modal-translations-overlay-content-table" id="modal-translations-overlay-content-table">
             <tr>
-                <th colspan="2">Translate "${element_key}" ${element_type}</th>
+                <th colspan="2">Translate "${dt_shared.escape(element_key)}" ${element_type}</th>
             </tr>`;
 
     if (translation_type === 'tile-label') {
@@ -2898,7 +2898,7 @@ jQuery(document).ready(function ($) {
       translations_html += `
           <tr>
               <td><label for="tile_label_translation-${key}">${lang['flag']} ${lang['native_name']}</label></td>
-              <td><input name="tile_label_translation-${key}" type="text" data-translation-key="${key}" value="${current_translation}"/></td>
+              <td><input name="tile_label_translation-${key}" type="text" data-translation-key="${key}" value="${dt_shared.escape(current_translation)}"/></td>
           </tr>`;
     });
 
@@ -2906,7 +2906,7 @@ jQuery(document).ready(function ($) {
         </table>
         <div class="translations-save-row">
             <button type="button" class="button cancel-translations-button">Cancel</button>
-            <button type="button" class="button button-primary save-translations-button" data-translation-type="${translation_type}" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${field_option_key}">Save</button>
+            <button type="button" class="button button-primary save-translations-button" data-translation-type="${translation_type}" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Save</button>
         </div>`;
 
     enableModalBackDiv('modal-back-translations');
