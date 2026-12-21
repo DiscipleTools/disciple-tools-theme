@@ -920,6 +920,13 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     /**
+     * An option the field already has, or a key that is safe to add. Some built-in keys, such as '<19', aren't.
+     */
+    private static function is_known_option_key( $options, $key ): bool {
+        return is_scalar( $key ) && ( ( is_array( $options ) && isset( $options[$key] ) ) || self::is_valid_option_key( $key ) );
+    }
+
+    /**
      * Option keys are used in HTML attributes and meta values.
      */
     private static function is_valid_option_key( $key ): bool {
@@ -1098,15 +1105,15 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         $field_key = $post_submission['field_key'];
         $post_type = $post_submission['post_type'];
         $field_option_key = $post_submission['field_option_key'];
-        if ( !self::is_valid_option_key( $field_option_key ) ) {
-            return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
-        }
         $new_field_option_label = $post_submission['new_field_option_label'];
         $new_field_option_description = $post_submission['new_field_option_description'] ?? '';
         $field_option_icon = $post_submission['field_option_icon'] ?? '';
 
         $fields = DT_Posts::get_post_field_settings( $post_type, false, true );
         $field_options = $fields[$field_key]['default'] ?? [];
+        if ( !self::is_known_option_key( $field_options, $field_option_key ) ) {
+            return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
+        }
         $field_option = $field_options[$field_option_key] ?? [];
 
         $field_customizations = dt_get_option( 'dt_field_customizations' );

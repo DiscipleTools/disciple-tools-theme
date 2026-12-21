@@ -2398,6 +2398,9 @@ class Disciple_Tools_Posts
             if ( $is_forced ) {
                 $kept_ids = [];
                 foreach ( $field['values'] as $value ) {
+                    if ( empty( $value['delete'] ) && ( !isset( $value['value'] ) || ( empty( $value['meta_id'] ) && !isset( $value['type'] ) ) ) ) {
+                        return new WP_Error( __FUNCTION__, 'Value or type missing on field: ' . $field_key, [ 'status' => 400 ] );
+                    }
                     if ( !empty( $value['meta_id'] ) && empty( $value['delete'] ) ) {
                         $kept_ids[] = (int) $value['meta_id'];
                     }
@@ -2472,7 +2475,7 @@ class Disciple_Tools_Posts
             }
 
             foreach ( $field['values'] as $value ) {
-                if ( isset( $value['delete'] ) && $value['delete'] === true ) {
+                if ( !empty( $value['delete'] ) ) {
                     if ( $is_forced ) {
                         continue;
                     }

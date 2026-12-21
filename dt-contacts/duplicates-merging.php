@@ -473,6 +473,44 @@ class DT_Duplicate_Checker_And_Merging {
         return false;
     }
 
+    /**
+     * The files of both records, for each file or image field the archived record adds something to.
+     */
+    private static function get_merged_files( array $field_settings, int $primary_post_id, int $archiving_post_id ): array {
+        $merged = [];
+        foreach ( $field_settings as $field_id => $field ) {
+            $type = $field['type'] ?? '';
+            if ( !in_array( $type, [ 'file_upload', 'image' ], true ) || !empty( $field['private'] ) ) {
+                continue;
+            }
+            $primary_files = get_post_meta( $primary_post_id, $field_id, true );
+            $archived_files = get_post_meta( $archiving_post_id, $field_id, true );
+            if ( empty( $archived_files ) || ( $type === 'image' && !empty( $primary_files ) ) ) {
+                continue;
+            }
+            $merged[ $field_id ] = $type === 'image' ? $archived_files : array_merge( (array) ( $primary_files ?: [] ), (array) $archived_files );
+        }
+        return $merged;
+    }
+
+    /**
+     * Submitted links that come from the archived record are added to the primary record as new links.
+     */
+    private static function get_merged_links( array $links, array $primary_links ): array {
+        $primary_ids = array_map( 'intval', array_column( $primary_links, 'meta_id' ) );
+        $merged = [];
+        foreach ( $links as $link ) {
+            if ( !empty( $link['meta_id'] ) && !in_array( (int) $link['meta_id'], $primary_ids, true ) ) {
+                if ( !empty( $link['delete'] ) ) {
+                    continue;
+                }
+                unset( $link['meta_id'] );
+            }
+            $merged[] = $link;
+        }
+        return $merged;
+    }
+
     public static function merge_posts( $post_type, $primary_post_id, $archiving_post_id, $args, $merge_comments = false ){
         $field_settings = DT_Posts::get_post_field_settings( $post_type );
         $primary_post   = DT_Posts::get_post( $post_type, $primary_post_id );
@@ -507,6 +545,17 @@ class DT_Duplicate_Checker_And_Merging {
             }
         }
 
+        $file_updates = self::get_merged_files( $field_settings, (int) $primary_post_id, (int) $archiving_post_id );
+        foreach ( $args as $field_id => $value ) {
+            $field_type = $field_settings[ $field_id ]['type'] ?? '';
+            if ( $field_type === 'link' && isset( $value['values'] ) ) {
+                $args[ $field_id ]['values'] = self::get_merged_links( $value['values'], $primary_post[ $field_id ] ?? [] );
+            }
+            if ( in_array( $field_type, [ 'file_upload', 'image' ], true ) ) {
+                unset( $args[ $field_id ] );
+            }
+        }
+
         // The merge saves with permission checks off, so check the requested values here.
         $restricted = DT_Posts::check_restricted_fields( $post_type, $args, (int) $primary_post_id );
         if ( is_wp_error( $restricted ) ) {
@@ -517,10 +566,11 @@ class DT_Duplicate_Checker_And_Merging {
         }
 
         // Capture incoming pre-formatted updated archiving values
-        $update = $args;
+        $update = array_merge( $args, $file_updates );
 
         // Merge other hidden fields & types not previously captured during manual field selections
-        $update_for_duplicate = [];
+        // Files move to the primary record, so deleting the archived one doesn't delete them.
+        $update_for_duplicate = array_fill_keys( array_keys( $file_updates ), '' );
         foreach ( $archiving_post as $key => $fields ) {
             $field_type = $field_settings[ $key ]['type'] ?? null;
             if ( ! isset( $update[ $key ] ) && ! empty( $fields ) && isset( $field_settings[ $key ] ) ) {
