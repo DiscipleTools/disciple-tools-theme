@@ -23,7 +23,10 @@ function set_task_notifications(){
         AND meta_value NOT LIKE '%task_complete%'
     ", ARRAY_A);
     foreach ( $tasks as $task ){
-        $val = maybe_unserialize( $task['meta_value'] );
+        $val = is_serialized( $task['meta_value'] ) ? unserialize( $task['meta_value'], [ 'allowed_classes' => false ] ) : $task['meta_value'];
+        if ( !is_array( $val ) ){
+            continue;
+        }
         $message = $val['note'] ?? '';
         $post = get_post( $task['post_id'] );
         $user = get_user_by( 'ID', $task['user_id'] );
@@ -81,7 +84,8 @@ function dt_custom_notification_note( $note, $notification ){
         if ( $task['category'] === 'reminder' ){
             $note = sprintf( esc_html_x( 'You set a reminder for today on %1$s', 'You set a reminder for today on contact1', 'disciple_tools' ), $link );
         } else {
-            $message = maybe_unserialize( $task['meta_value'] )['note'] ?? null;
+            $val = is_serialized( $task['meta_value'] ) ? unserialize( $task['meta_value'], [ 'allowed_classes' => false ] ) : $task['meta_value'];
+            $message = $val['note'] ?? null;
             $note = Disciple_Tools_Notifications::instance()->format_comment( $message );
             $note = sprintf( esc_html_x( 'You set this task on %1$s: %2$s', 'You set this task on contact1: task note', 'disciple_tools' ), $link, $note );
         }

@@ -2270,7 +2270,7 @@ class Disciple_Tools_Posts
                                     }
                                     $update['meta_value'] = serialize( $existing_field['value'] );
                                 } else {
-                                    $update['meta_value'] = $value['value'];
+                                    $update['meta_value'] = maybe_serialize( $value['value'] );
                                 }
                                 if ( isset( $value['date'] ) ){
                                     $update['date'] = $value['date'];
@@ -2299,7 +2299,7 @@ class Disciple_Tools_Posts
                                     'user_id' => $current_user_id,
                                     'post_id' => $post_id,
                                     'meta_key' => $field_key,
-                                    'meta_value' => is_array( $value['value'] ) ? serialize( $value['value'] ) : $value['value'],
+                                    'meta_value' => is_array( $value['value'] ) ? serialize( $value['value'] ) : maybe_serialize( $value['value'] ),
                                     'date' => $date,
                                     'category' => $value['category'] ?? null
                                 ]
@@ -3141,7 +3141,7 @@ class Disciple_Tools_Posts
                 if ( $field_settings[$field_key]['type'] === 'task' ) {
                     $fields[$field_key][] = [
                         'id' => $m['id'],
-                        'value' => maybe_unserialize( $m['meta_value'] ),
+                        'value' => is_serialized( $m['meta_value'] ) ? unserialize( $m['meta_value'], [ 'allowed_classes' => false ] ) : $m['meta_value'],
                         'date' => $m['date'],
                         'category' => $m['category']
                     ];
@@ -3211,7 +3211,7 @@ class Disciple_Tools_Posts
                         }
                         $fields[$field_key] = $m['meta_value'];
                     } else {
-                        $fields[$field_key] = maybe_unserialize( $m['meta_value'] );
+                        $fields[$field_key] = is_serialized( $m['meta_value'] ) ? unserialize( $m['meta_value'], [ 'allowed_classes' => false ] ) : $m['meta_value'];
                     }
                 }
             }
