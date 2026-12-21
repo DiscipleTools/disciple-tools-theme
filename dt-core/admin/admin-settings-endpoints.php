@@ -870,7 +870,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         return true;
     }
     public function plugin_activate_permission_check() {
-        if ( !current_user_can( 'manage_dt' ) ) {
+        if ( !current_user_can( 'manage_dt' ) || !current_user_can( 'activate_plugins' ) ) {
             return new WP_Error( 'forbidden', 'You are not allowed to do that.', array( 'status' => 403 ) );
         }
         return true;
