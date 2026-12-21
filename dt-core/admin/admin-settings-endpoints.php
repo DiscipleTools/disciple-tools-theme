@@ -250,9 +250,14 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     public function update_dt_options( WP_REST_REQUEST $request ){
         $params = $request->get_params();
         $updated = false;
+        // Options such as dt_custom_roles grant capabilities, so only the ones the setup wizard saves are accepted.
+        $allowed_options = apply_filters( 'dt_setup_wizard_allowed_options', [
+            'dt_mapbox_api_key',
+            'dt_google_map_key',
+            'dt_setup_wizard_completed',
+        ] );
         foreach ( $params as $option_key => $option_value ){
-            //only allow updating D.T options
-            if ( strpos( $option_key, 'dt_' ) !== 0 ){
+            if ( !in_array( $option_key, $allowed_options, true ) ){
                 continue;
             }
             update_option( $option_key, $option_value );

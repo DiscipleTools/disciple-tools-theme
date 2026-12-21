@@ -76,6 +76,7 @@ class DT_Setup_Wizard
             'image_url' => trailingslashit( get_template_directory_uri() ) . 'dt-assets/images/',
             'admin_image_url' => trailingslashit( get_template_directory_uri() ) . 'dt-core/admin/img/',
             'can_install_plugins' => current_user_can( 'install_plugins' ),
+            'can_activate_plugins' => current_user_can( 'activate_plugins' ),
         ] );
     }
 

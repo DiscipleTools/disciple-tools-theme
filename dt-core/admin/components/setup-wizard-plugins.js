@@ -31,11 +31,18 @@ export class SetupWizardPlugins extends OpenLitElement {
     //pre select recommended plugins
     this.plugins.forEach((plugin) => {
       if (recommended_plugins.includes(plugin.slug)) {
-        //only install plugins if the user has permissions to.
-        plugin.selected =
-          plugin.installed || window.setupWizardShare.can_install_plugins;
+        //only install or activate plugins if the user has permissions to.
+        plugin.selected = plugin.active || this.canTurnOn(plugin);
       }
     });
+  }
+
+  canTurnOn(plugin) {
+    const { can_install_plugins, can_activate_plugins } =
+      window.setupWizardShare;
+    return (
+      !!can_activate_plugins && (plugin.installed || !!can_install_plugins)
+    );
   }
 
   back() {
@@ -56,25 +63,36 @@ export class SetupWizardPlugins extends OpenLitElement {
     }
     this.loading = true;
 
-    for (let plugin of plugins_to_install) {
-      if (!plugin.installed) {
-        plugin.installing = true;
-        this.requestUpdate();
-        await window.dt_admin_shared.plugin_install(plugin.download_url);
-        await window.dt_admin_shared.plugin_activate(plugin.slug);
-        plugin.installing = false;
-        plugin.installed = true;
-        // plugin.active = true;
+    try {
+      for (let plugin of plugins_to_install) {
+        if (!plugin.installed) {
+          plugin.installing = true;
+          this.requestUpdate();
+          await window.dt_admin_shared.plugin_install(plugin.download_url);
+          await window.dt_admin_shared.plugin_activate(plugin.slug);
+          plugin.installing = false;
+          plugin.installed = true;
+          // plugin.active = true;
+        }
+        if (plugin.selected && !plugin.active) {
+          plugin.installing = true;
+          this.requestUpdate();
+          await window.dt_admin_shared.plugin_activate(plugin.slug);
+          plugin.installing = false;
+          plugin.active = true;
+        }
       }
-      if (plugin.selected && !plugin.active) {
-        plugin.installing = true;
-        this.requestUpdate();
-        await window.dt_admin_shared.plugin_activate(plugin.slug);
+    } catch (error) {
+      plugins_to_install.forEach((plugin) => {
         plugin.installing = false;
-        plugin.active = true;
-      }
+      });
+      this.setToastMessage(
+        'Something went wrong. Some plugins are not active.',
+      );
+      return;
+    } finally {
+      this.loading = false;
     }
-    this.loading = false;
     this.finished = true;
     plugins_to_install.length &&
       this.setToastMessage('Finished installing and activating plugins');
@@ -86,7 +104,8 @@ export class SetupWizardPlugins extends OpenLitElement {
       this.plugins.filter((plugin) => plugin.selected).length ===
       this.plugins.length;
     this.plugins.forEach((plugin) => {
-      plugin.selected = !already_all_selected;
+      plugin.selected =
+        !already_all_selected && (plugin.active || this.canTurnOn(plugin));
     });
     this.requestUpdate();
   }
@@ -150,9 +169,7 @@ export class SetupWizardPlugins extends OpenLitElement {
             </thead>
             <tbody>
               ${this.plugins.map((plugin) => {
-                const disabled =
-                  !window.setupWizardShare.can_install_plugins &&
-                  !plugin.installed;
+                const disabled = !this.canTurnOn(plugin);
                 let action = html`<img
                     style="height: 20px; filter: grayscale(1);"
                     src="${window.setupWizardShare.image_url + 'verified.svg'}"
@@ -187,10 +204,14 @@ export class SetupWizardPlugins extends OpenLitElement {
               })}
             </tbody>
           </table>
-          ${!window.setupWizardShare.can_install_plugins
+          ${!window.setupWizardShare.can_install_plugins ||
+          !window.setupWizardShare.can_activate_plugins
             ? html`<p>
                 <strong>*</strong>Only your server administrator can install
-                plugins.
+                ${window.setupWizardShare.can_activate_plugins
+                  ? ''
+                  : 'or activate'}
+                these plugins.
               </p>`
             : ''}
           <section

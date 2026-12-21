@@ -16,6 +16,7 @@ jQuery(function ($) {
     let all_plugins = window.plugins.all_plugins;
     var translations = window.plugins.translations;
     let can_install_plugins = window.plugins.can_install_plugins;
+    let can_activate_plugins = window.plugins.can_activate_plugins;
     var install_text = window.dt_admin_shared.escape(translations.install);
     var delete_text = window.dt_admin_shared.escape(translations.delete);
     var activate_text = window.dt_admin_shared.escape(translations.activate);
@@ -54,7 +55,7 @@ jQuery(function ($) {
       if (plugin['installed'] && !plugin['active']) {
         activation_button_html = `
                     <li>
-                        <button class="button" data-action="activate" data-plugin-slug="${plugin['slug']}">${activate_text}</button>
+                        <button class="button" data-action="activate" data-plugin-slug="${plugin['slug']}" ${can_activate_plugins ? '' : 'disabled'}>${activate_text}</button>
                     </li>`;
         installation_button_html = '';
         if (can_install_plugins) {
@@ -67,7 +68,7 @@ jQuery(function ($) {
       if (plugin['active']) {
         activation_button_html = `
                         <li>
-                            <button class="button" data-action="deactivate" data-plugin-slug="${plugin['slug']}">${deactivate_text}</button>
+                            <button class="button" data-action="deactivate" data-plugin-slug="${plugin['slug']}" ${can_activate_plugins ? '' : 'disabled'}>${deactivate_text}</button>
                         </li>`;
         installation_button_html = '';
       }
