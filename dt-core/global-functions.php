@@ -127,14 +127,17 @@ if ( ! defined( 'DT_FUNCTIONS_READY' ) ){
          */
         function dt_is_rest( $namespace = null ) {
             $prefix = rest_get_url_prefix();
-            if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST )
-                 || ( isset( $_GET['rest_route'] )
-                    && strpos( trim( sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ), '\\/' ), $prefix, 0 ) === 0 ) ) {
+            if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
                 return true;
+            }
+            if ( isset( $_GET['rest_route'] ) ) {
+                $rest_route = '/' . trim( sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ), '\\/' );
+                return $namespace ? strpos( $rest_route, $namespace ) !== false : true;
             }
             $rest_url    = wp_parse_url( site_url( $prefix ) );
             $current_url = wp_parse_url( add_query_arg( array() ) );
-            $is_rest = strpos( $current_url['path'], $rest_url['path'], 0 ) === 0;
+            $index_rest_path = preg_replace( '#/' . preg_quote( $prefix, '#' ) . '$#', '/index.php/' . $prefix, $rest_url['path'] );
+            $is_rest = strpos( $current_url['path'], $rest_url['path'], 0 ) === 0 || strpos( $current_url['path'], $index_rest_path, 0 ) === 0;
             if ( $namespace ){
                 return $is_rest && strpos( $current_url['path'], $namespace ) != false;
             } else {
