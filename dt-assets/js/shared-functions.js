@@ -991,6 +991,24 @@ window.SHAREDFUNCTIONS = {
       }),
     );
   },
+  /**
+   * Escape text and turn its URLs, bare or as [label](url), into links.
+   */
+  escapeAndLinkText(text) {
+    const escape = window.SHAREDFUNCTIONS.escapeHTML;
+    const link_regex =
+      /\[([^[\]]*)\]\(((?:ftp|https?):\/\/[^\s()<>"']+)\)|(?:ftp|https?):\/\/[-\w@:%+.~#?,&;/=]+/g;
+    const source = String(text ?? '');
+    let html = '';
+    let position = 0;
+    for (const match of source.matchAll(link_regex)) {
+      const url = match[2] || match[0];
+      html += escape(source.slice(position, match.index));
+      html += `<a href="${escape(url)}" target="_blank">${escape(match[1] || url)}</a>`;
+      position = match.index + match[0].length;
+    }
+    return html + escape(source.slice(position));
+  },
   escapeHTML(str) {
     if (typeof str === 'undefined' || str === null) return '';
     // Plain objects pass through for escapeObject's nested maps; they render as "[object Object]".
