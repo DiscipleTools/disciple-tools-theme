@@ -374,3 +374,22 @@ function restrict_super_admin( $caps, $cap, $user_id, $args ){
 
     return $caps;
 }
+
+/**
+ * Only administrators may edit, delete, remove or promote an administrator.
+ */
+add_filter( 'map_meta_cap', 'dt_restrict_managing_administrators', 10, 4 );
+function dt_restrict_managing_administrators( $caps, $cap, $user_id, $args ){
+    if ( !in_array( $cap, [ 'edit_user', 'delete_user', 'remove_user', 'promote_user' ], true ) || empty( $args[0] ) || (int) $args[0] === (int) $user_id ){
+        return $caps;
+    }
+    if ( is_multisite() && is_super_admin( $user_id ) ){
+        return $caps;
+    }
+    $target = get_userdata( (int) $args[0] );
+    $actor = get_userdata( (int) $user_id );
+    if ( $target && in_array( 'administrator', (array) $target->roles, true ) && !( $actor && in_array( 'administrator', (array) $actor->roles, true ) ) ){
+        $caps[] = 'do_not_allow';
+    }
+    return $caps;
+}
