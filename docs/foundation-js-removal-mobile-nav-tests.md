@@ -47,6 +47,7 @@ Open any page on mobile and tap the ☰ button in the top bar. `dt-assets/parts/
 - [x] **Release notification modal** (NEW icon on a list or record page) and the **first-login setup modal** still open. Both are appended to `.off-canvas-content`.
 - [x] **Demo Content** plugin modals still open (also appended to `.off-canvas-content`).
 - [x] **Share App** magic link (with its `replace-offcanvas-menu-with-tabs` branch): the Share / My Map tabs at the top switch views.
+- [x] **Plugin off-canvas menus still work** (Foundation OffCanvas is kept, deprecated): on a Saturation Map pray map, a Streams report or a Reporting App portal magic link, the ☰ menu or panel opens and closes, and the console shows one "Foundation OffCanvas … is deprecated" warning. Theme pages show no such warning.
 - [x] Modals on mobile still open full-screen above the page (e.g. Filters on the list page).
 - [x] Plugins that add main nav items (`desktop_navbar_menu_options`) show them in both the desktop nav and the drawer, e.g. Autolink, Dashboard.
 - [ ] Plugins that hook `dt_nav_add_before` / `dt_nav_add_after` (banners above or below the nav) still show, and stick with the header on desktop.

@@ -6,6 +6,7 @@ import { Dropdown } from 'foundation-sites/js/foundation.dropdown';
 import { DropdownMenu } from 'foundation-sites/js/foundation.dropdownMenu';
 import { Equalizer } from 'foundation-sites/js/foundation.equalizer';
 import { Magellan } from 'foundation-sites/js/foundation.magellan';
+import { OffCanvas } from 'foundation-sites/js/foundation.offcanvas';
 import { Tabs } from 'foundation-sites/js/foundation.tabs';
 import { ResponsiveAccordionTabs } from 'foundation-sites/js/foundation.responsiveAccordionTabs';
 import { ResponsiveMenu } from 'foundation-sites/js/foundation.responsiveMenu';
@@ -19,6 +20,33 @@ import { Nest } from 'foundation-sites/js/foundation.util.nest';
 import { Triggers } from 'foundation-sites/js/foundation.util.triggers';
 import { Touch } from 'foundation-sites/js/foundation.util.touch';
 
+const OFF_CANVAS_DOCS_URL =
+  'https://github.com/DiscipleTools/disciple-tools-theme/blob/develop/docs/foundation-js-removal.md';
+let offCanvasWarned = false;
+
+/**
+ * Deprecated. The theme no longer uses OffCanvas (its mobile nav is
+ * DtUI.drawer). It stays registered only because some plugins' magic link
+ * pages still use data-off-canvas menus (streams, reporting-app,
+ * saturation-map). It logs one console warning per page, so plugin authors
+ * notice, and will be removed along with Foundation JS.
+ */
+class DeprecatedOffCanvas extends OffCanvas {
+  _init() {
+    if (!offCanvasWarned) {
+      offCanvasWarned = true;
+      const element = this.$element[0];
+      const subject = element.id ? `#${element.id} uses` : 'This page uses';
+      console.warn(
+        `Disciple.Tools: ${subject} Foundation OffCanvas (data-off-canvas), which is deprecated and will be removed in a future theme release. ` +
+          `Use a <dialog data-dt-drawer> (DtUI.drawer) or plain links instead. See ${OFF_CANVAS_DOCS_URL}`,
+        element,
+      );
+    }
+    super._init();
+  }
+}
+
 // Register plugins
 Foundation.plugin(Accordion, 'Accordion');
 Foundation.plugin(AccordionMenu, 'AccordionMenu');
@@ -27,7 +55,9 @@ Foundation.plugin(Dropdown, 'Dropdown');
 Foundation.plugin(DropdownMenu, 'DropdownMenu');
 Foundation.plugin(Equalizer, 'Equalizer');
 Foundation.plugin(Magellan, 'Magellan');
-// OffCanvas is replaced by DtUI.drawer (the mobile nav, dt-assets/parts/nav-mobile.php).
+// Deprecated: the theme's mobile nav is DtUI.drawer (dt-assets/parts/nav-mobile.php).
+// Registered only for plugins that still use data-off-canvas (see above).
+Foundation.plugin(DeprecatedOffCanvas, 'OffCanvas');
 Foundation.plugin(Tabs, 'Tabs');
 Foundation.plugin(ResponsiveAccordionTabs, 'ResponsiveAccordionTabs');
 Foundation.plugin(ResponsiveMenu, 'ResponsiveMenu');
