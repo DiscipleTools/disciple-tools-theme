@@ -356,6 +356,7 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                 }
 
                 $posts[] = [
+                    'connected_id' => $field_type === 'connection' ? $activity['meta_value'] : null,
                     'id' => $activity['object_id'],
                     'post_type' => $activity['object_type'],
                     'name' => $activity['post_title'] ?? $activity['object_name'],
@@ -366,7 +367,7 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                 ];
             }
 
-            $posts = $this->filter_rows_by_visibility( $posts, $params['post_type'], $field_type );
+            $posts = $this->filter_rows_by_visibility( $posts, $params['post_type'], $field_type, !empty( $params['value'] ) );
 
             return [
                 'total' => count( $posts ),
@@ -379,48 +380,44 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
 
     /**
      * Leave out private contacts, and blank contact details, on rows whose record the viewer cannot view.
+     * Rows found by searching for a contact detail are left out instead, because the match itself reveals it.
      *
      * @param array $posts
      * @param string $post_type
      * @param string $field_type
+     * @param bool $has_value_filter
      * @return array
      */
-    private function filter_rows_by_visibility( array $posts, string $post_type, string $field_type ): array {
+    private function filter_rows_by_visibility( array $posts, string $post_type, string $field_type, bool $has_value_filter = false ): array {
         if ( empty( $posts ) ){
             return $posts;
         }
-        global $wpdb;
+        $hidden_ids = $post_type === 'contacts' ? DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'id' ) ) : [];
 
-        $private_ids = [];
-        if ( $post_type === 'contacts' ){
-            $ids_sql = dt_array_to_sql( array_unique( array_map( 'intval', array_column( $posts, 'id' ) ) ), true );
-            // phpcs:disable
-            $private_ids = array_map( 'intval', $wpdb->get_col( "
-                SELECT post_id
-                FROM $wpdb->postmeta
-                WHERE meta_key = 'type'
-                AND meta_value IN ( 'personal', 'placeholder' )
-                AND post_id IN ( $ids_sql )
-            " ) );
-            // phpcs:enable
-        }
+        $hidden_connected_ids = DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'connected_id' ) );
 
         $can_view = [];
         $rows = [];
         foreach ( $posts as $post ){
             $id = (int) $post['id'];
-            $is_private = in_array( $id, $private_ids, true );
-            if ( $is_private || $field_type === 'communication_channel' ){
+            if ( in_array( $id, $hidden_ids, true ) ){
+                continue;
+            }
+            if ( $field_type === 'communication_channel' ){
                 if ( !isset( $can_view[$id] ) ){
                     $can_view[$id] = DT_Posts::can_view( $post_type, $id );
                 }
-                if ( $is_private && !$can_view[$id] ){
+                if ( !$can_view[$id] && $has_value_filter ){
                     continue;
                 }
                 if ( !$can_view[$id] ){
                     $post['new_value'] = '';
                 }
             }
+            if ( isset( $post['connected_id'] ) && in_array( (int) $post['connected_id'], $hidden_connected_ids, true ) ){
+                $post['new_value'] = '';
+            }
+            unset( $post['connected_id'] );
             $rows[] = $post;
         }
         return $rows;
