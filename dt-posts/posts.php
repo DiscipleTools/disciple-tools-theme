@@ -2166,6 +2166,9 @@ class Disciple_Tools_Posts
                 return $value['value'];
             }, $existing_contact[$details_key] ?? [] );
             foreach ( $values as $field ){
+                if ( isset( $field['key'] ) && strpos( $field['key'], $details_key . '_' ) !== 0 ){
+                    return new WP_Error( __FUNCTION__, 'Invalid key on: ' . $details_key, [ 'status' => 400 ] );
+                }
                 if ( isset( $field['delete'] ) && $field['delete'] == true ){
                     if ( !isset( $field['key'] ) ){
                         return new WP_Error( __FUNCTION__, 'missing key on: ' . $details_key, [ 'status' => 400 ] );
