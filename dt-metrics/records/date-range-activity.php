@@ -194,6 +194,9 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
 
         $params = $request->get_params();
         if ( isset( $params['post_type'], $params['field'], $params['date_start'], $params['date_end'] ) ){
+            if ( !in_array( $params['post_type'], DT_Posts::get_post_types(), true ) ){
+                return new WP_Error( __METHOD__, 'Invalid post type', [ 'status' => 400 ] );
+            }
 
             // Provide a suitable daily spread, from the start of a day to the end.
             $ts_start = strtotime( $params['date_start'] . ' 00:00:00' );
