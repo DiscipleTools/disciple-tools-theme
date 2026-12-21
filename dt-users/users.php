@@ -50,6 +50,13 @@ class Disciple_Tools_Users
         return false;
     }
 
+    /**
+     * Whether the current user may link a contact to a user being added. Replacing an existing link needs more rights.
+     */
+    public static function can_link_contact_to_new_user( int $contact_id ): bool {
+        return DT_Posts::can_update( 'contacts', $contact_id ) && ( empty( self::get_user_for_contact( $contact_id ) ) || DT_Posts::can_link_users() );
+    }
+
     public static function current_user_can_upgrade_users(){
         return current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
     }
@@ -488,7 +495,7 @@ class Disciple_Tools_Users
 
         if ( !current_user_can( 'create_users' ) && DT_User_Management::non_admins_can_make_users() ) {
             $user_roles = [ 'multiplier' ];
-            if ( $corresponds_to_contact && ! DT_Posts::can_view( 'contacts', (int) $corresponds_to_contact ) ) {
+            if ( $corresponds_to_contact && ! self::can_link_contact_to_new_user( (int) $corresponds_to_contact ) ) {
                 return new WP_Error( 'no_permissions', "You don't have permission to create a user for this contact", [ 'status' => 401 ] );
             }
         }
@@ -520,6 +527,9 @@ class Disciple_Tools_Users
                     return new WP_Error( 'failed_to_add_user', __( 'Failed to add user to site.', 'disciple_tools' ), [ 'status' => 409 ] );
                 }
                 self::save_user_roles( $user_id, $user_roles );
+                if ( !$corresponds_to_contact ) {
+                    self::create_contact_for_user( $user_id );
+                }
             }
         } else {
             $user_id = register_new_user( $user_name, $user_email );
@@ -855,7 +865,8 @@ class Disciple_Tools_Users
         foreach ( [ 'user_status', 'workload_status' ] as $status_key ) {
             if ( isset( $body[ $status_key ] ) ) {
                 $status_options = self::get_users_fields()[ $status_key ]['options'] ?? [];
-                if ( !is_string( $body[ $status_key ] ) || !isset( $status_options[ $body[ $status_key ] ] ) ) {
+                $clears_workload = $status_key === 'workload_status' && $body[ $status_key ] === '';
+                if ( !$clears_workload && ( !is_string( $body[ $status_key ] ) || !isset( $status_options[ $body[ $status_key ] ] ) ) ) {
                     return new WP_Error( __METHOD__, 'Invalid ' . $status_key, [ 'status' => 400 ] );
                 }
                 return update_user_option( $user->ID, $status_key, $body[ $status_key ] );

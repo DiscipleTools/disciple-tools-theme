@@ -143,12 +143,12 @@ class DT_User_Hooks_And_Configuration {
         if ( dt_is_rest() ){
             $data = json_decode( WP_REST_Server::get_raw_data(), true );
 
-            if ( isset( $data['corresponds_to_contact'] ) ){
+            if ( isset( $data['corresponds_to_contact'] ) && Disciple_Tools_Users::can_link_contact_to_new_user( (int) $data['corresponds_to_contact'] ) ){
                 $corresponds_to_contact = $data['corresponds_to_contact'];
                 $contact = DT_Posts::update_post( 'contacts', (int) $corresponds_to_contact, [
                     'corresponds_to_user' => $user_id,
                     'type' => 'user'
-                ]);
+                ], false, false );
                 if ( !is_wp_error( $contact ) ){
                     update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
                     $user = get_user_by( 'id', $user_id );
@@ -164,12 +164,12 @@ class DT_User_Hooks_And_Configuration {
                 wp_update_user( $user );
             }
         }
-        if ( isset( $_POST['corresponds_to_contact_id'] ) && !empty( $_POST['corresponds_to_contact_id'] ) ) {
+        if ( !empty( $_POST['corresponds_to_contact_id'] ) && Disciple_Tools_Users::can_link_contact_to_new_user( (int) $_POST['corresponds_to_contact_id'] ) ) {
             $corresponds_to_contact = sanitize_text_field( wp_unslash( $_POST['corresponds_to_contact_id'] ) );
             $contact = DT_Posts::update_post( 'contacts', (int) $corresponds_to_contact, [
                 'corresponds_to_user' => $user_id,
                 'type' => 'user'
-            ], false, true );
+            ], false, false );
             if ( !is_wp_error( $contact ) ){
                 update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
                 $user = get_user_by( 'id', $user_id );
