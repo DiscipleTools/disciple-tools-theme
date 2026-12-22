@@ -255,8 +255,9 @@ class Branch_Review_Test extends WP_UnitTestCase {
         $admin = $this->user( 'administrator', [ 'manage_dt' ] );
         wp_set_current_user( $manager );
         $this->assertWPError( Disciple_Tools_Users::update_settings_on_user( $admin, [ 'save_roles' => [ 'multiplier' ] ] ) );
-        $this->assertNotWPError( Disciple_Tools_Users::update_settings_on_user( $this->owner, [ 'save_roles' => [ 'multiplier', 'strategist' ] ] ) );
-        $this->assertContains( 'strategist', get_user_by( 'id', $this->owner )->roles );
+        $this->assertContains( 'administrator', get_user_by( 'id', $admin )->roles );
+        $roles = Disciple_Tools_Users::update_settings_on_user( $this->owner, [ 'save_roles' => [ 'multiplier', 'no_such_role' ] ] );
+        $this->assertSame( [ 'multiplier' ], $roles );
     }
 
     public function test_signup_keeps_an_existing_user_link() {
