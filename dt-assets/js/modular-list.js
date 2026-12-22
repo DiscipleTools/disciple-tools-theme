@@ -1339,9 +1339,28 @@
   // Promote as a shared function.
   window.SHAREDFUNCTIONS['add_custom_filter'] = add_custom_filter;
 
+  //remove earlier unsaved searches for the same text in the same fields
+  function remove_matching_searches(query) {
+    const search_key = (q) =>
+      JSON.stringify([q?.text, q?.fields_to_search || [], q?.fields || []]);
+    custom_filters = custom_filters.filter((filter) => {
+      if (search_key(filter.query) !== search_key(query)) {
+        return true;
+      }
+      $('.custom-filters .js-list-view')
+        .filter((index, input) => $(input).data('id') === filter.ID)
+        .closest('label')
+        .remove();
+      return false;
+    });
+  }
+
   //add the new filter in the filters list
   function add_custom_filter(name, type, query, labels, load_records = true) {
     query = query || current_filter.query;
+    if (type === 'search') {
+      remove_matching_searches(query);
+    }
     let ID = new Date().getTime() / 1000;
     current_filter = {
       ID,
