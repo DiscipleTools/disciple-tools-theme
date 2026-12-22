@@ -266,7 +266,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
         $field_settings = DT_Posts::get_post_field_settings( $post_type );
         foreach ( $query as $key => $value ) {
             $is_text = $key === 'name' || in_array( $field_settings[$key]['type'] ?? '', [ 'text', 'textarea', 'communication_channel', 'link' ], true );
-            if ( is_string( $key ) && $is_text || is_array( $value ) && !$this->can_filter_all_records_by( $post_type, $value ) ) {
+            if ( ( is_string( $key ) && $is_text ) || ( is_array( $value ) && !$this->can_filter_all_records_by( $post_type, $value ) ) ) {
                 return false;
             }
         }
