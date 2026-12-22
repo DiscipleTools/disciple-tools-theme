@@ -118,6 +118,7 @@ class Hidden_Values_Test extends WP_UnitTestCase {
 
     public function test_comment_requests_cannot_set_storage_keys() {
         $this->assertSame( [ 'note' => 'x' ], DT_Posts::remove_comment_storage_keys( [ 'image_url' => 'other.png', 'audio_url' => 'other.mp3', 'note' => 'x' ] ) );
+        $this->assertSame( [], DT_Posts::remove_comment_storage_keys( [ 'image\\_url' => 'other.png', 'IMAGE_URL' => 'other.png', ' audio_url ' => 'other.mp3' ] ) );
         $this->assertSame( [], DT_Posts::remove_comment_storage_keys( 'image_url' ) );
     }
 

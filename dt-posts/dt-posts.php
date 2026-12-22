@@ -121,9 +121,15 @@ class DT_Posts extends Disciple_Tools_Posts {
 
     /**
      * Comment meta from a request, without the storage keys that only the upload endpoint may set.
+     * WordPress unslashes meta keys, and the database compares them without case.
      */
     public static function remove_comment_storage_keys( $comment_meta ): array {
-        return is_array( $comment_meta ) ? array_diff_key( $comment_meta, array_flip( self::get_comment_storage_meta_keys() ) ) : [];
+        if ( !is_array( $comment_meta ) ){
+            return [];
+        }
+        return array_filter( $comment_meta, function ( $key ){
+            return !in_array( strtolower( trim( wp_unslash( (string) $key ) ) ), array_map( 'strtolower', self::get_comment_storage_meta_keys() ), true );
+        }, ARRAY_FILTER_USE_KEY );
     }
 
     /**
