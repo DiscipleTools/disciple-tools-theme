@@ -373,7 +373,8 @@ class Disciple_Tools_Users_Endpoints
             if ( isset( $params['user_id'] ) && !empty( $params['user_id'] ) ){
                 $user_id = (int) sanitize_text_field( wp_unslash( $params['user_id'] ) );
             }
-            if ( !Disciple_Tools_Users::can_update( $user_id ) ){
+            // Locations are stored per site, so those of users who left the site can be removed too.
+            if ( !Disciple_Tools_Users::can_update( $user_id ) && !current_user_can( 'list_users' ) ){
                 return new WP_Error( __METHOD__, 'No permission to edit this user', [ 'status' => 400 ] );
             }
 

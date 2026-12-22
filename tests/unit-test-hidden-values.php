@@ -259,6 +259,28 @@ class Hidden_Values_Test extends WP_UnitTestCase {
         $this->assertWPError( Disciple_Tools_Users::update_settings_on_user( $outsider, [ 'update_display_name' => 'x' ] ) );
     }
 
+    public function test_locations_of_former_users_can_be_removed() {
+        global $wpdb;
+        $former = self::factory()->user->create();
+        if ( is_multisite() ) {
+            remove_user_from_blog( $former, get_current_blog_id() );
+        }
+        $wpdb->insert( $wpdb->dt_location_grid_meta, [ 'post_id' => $former, 'post_type' => 'users', 'postmeta_id_location_grid' => 0, 'grid_id' => 1, 'lng' => 1, 'lat' => 1, 'level' => 'admin0', 'source' => 'user', 'label' => 'x' ] );
+        $grid_meta_id = $wpdb->insert_id;
+        $request = new WP_REST_Request( 'DELETE', '/dt/v1/users/user_location' );
+        $request->set_param( 'user_id', $former );
+        $request->set_param( 'user_location', [ 'location_grid_meta' => [ [ 'grid_meta_id' => $grid_meta_id ] ] ] );
+        $count = function () use ( $wpdb, $grid_meta_id ) {
+            return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->dt_location_grid_meta WHERE grid_meta_id = %d", $grid_meta_id ) );
+        };
+        wp_set_current_user( $this->owner );
+        $this->assertSame( 400, rest_do_request( $request )->get_status() );
+        $this->assertSame( 1, $count() );
+        wp_set_current_user( $this->viewer );
+        $this->assertSame( 200, rest_do_request( $request )->get_status() );
+        $this->assertSame( 0, $count() );
+    }
+
     public function test_settings_from_users_without_unfiltered_html_are_cleaned() {
         $admin = get_user_by( 'id', $this->viewer );
         $admin->add_cap( 'manage_dt' );
