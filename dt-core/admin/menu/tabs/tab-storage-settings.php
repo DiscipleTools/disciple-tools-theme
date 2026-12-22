@@ -27,7 +27,7 @@ class DT_Storage_API_Admin_Settings {
      * The connection to show in the form. The network's connection details are never shown to a site.
      */
     private static function get_form_settings(): array {
-        return DT_Storage_API::uses_network_connection() ? [] : DT_Storage_API::get_settings();
+        return DT_Storage_API::uses_network_connection() ? [ 'enabled' => DT_Storage_API::is_enabled() ] : DT_Storage_API::get_settings();
     }
 
     private static function process_form_and_get_current(){
@@ -47,6 +47,11 @@ class DT_Storage_API_Admin_Settings {
                 'endpoint' => $post['endpoint'] ?? '',
             ];
             $is_incomplete = empty( $details['access_key'] ) || empty( $details['secret_access_key'] ) || empty( $details['bucket'] );
+            if ( DT_Storage_API::uses_network_connection() && empty( array_filter( $details ) ) ) {
+                update_option( 'dt_storage_connection', $enabled ? [] : [ 'network_disabled' => true ] );
+                echo '<div class="updated"><p>' . esc_html__( 'Saved.', 'disciple_tools' ) . '</p></div>';
+                return self::get_form_settings();
+            }
             if ( DT_Storage_API::uses_network_connection() && $is_incomplete ) {
                 echo '<div class="error"><p>' . esc_html__( 'Not saved. To use your own storage, enter the access key, secret and bucket.', 'disciple_tools' ) . '</p></div>';
                 return $current;
@@ -63,7 +68,7 @@ class DT_Storage_API_Admin_Settings {
     }
 
     private static function render_form( $current ){
-        if ( DT_Storage_API::uses_network_connection() ) {
+        if ( DT_Storage_API::uses_network_connection() && DT_Storage_API::is_enabled() ) {
             ?>
             <p><strong><?php esc_html_e( 'Using network storage.', 'disciple_tools' ); ?></strong> <?php esc_html_e( 'To use your own storage for this site, fill in the form below.', 'disciple_tools' ); ?></p>
             <?php
