@@ -1567,7 +1567,7 @@ jQuery(document).ready(function ($) {
                         let tile = window.field_settings.post_type_tiles[k];
                         let selected =
                           field_settings.tile === k ? 'selected' : '';
-                        return `<option value="${k}" ${selected}>${dt_shared.escape(tile['label'])}</option>`;
+                        return `<option value="${dt_shared.escape(k)}" ${selected}>${dt_shared.escape(tile['label'])}</option>`;
                       },
                     )}
 

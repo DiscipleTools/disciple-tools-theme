@@ -1421,7 +1421,7 @@ jQuery(document).ready(function ($) {
               $.each(field_default, function (key, option) {
                 option_html += `
                 <label>
-                  <input type="checkbox" value="${key}" class="add-records-div-content-post-type-field-values-checkbox" />
+                  <input type="checkbox" value="${window.lodash.escape(key)}" class="add-records-div-content-post-type-field-values-checkbox" />
                   ${window.lodash.escape(option['label'] || option)}
                 </label>`;
               });

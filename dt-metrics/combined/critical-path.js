@@ -243,8 +243,8 @@ let fieldSelector = function (data) {
   data.forEach((field) => {
     let checked = !filtered.includes(field.key) ? 'checked' : '';
     html += `<label style="flex-grow: 0;flex-basis:20%">
-      <input type="checkbox" class="field-button" data-key="${field.key}" ${checked}>
-      ${field.label}
+      <input type="checkbox" class="field-button" data-key="${window.SHAREDFUNCTIONS.escapeHTML(field.key)}" ${checked}>
+      ${window.SHAREDFUNCTIONS.escapeHTML(field.label)}
     </label>
     `;
   });
