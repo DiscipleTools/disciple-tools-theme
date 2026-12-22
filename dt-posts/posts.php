@@ -1614,6 +1614,9 @@ class Disciple_Tools_Posts
         }
         global $wpdb;
         $fields = DT_Posts::get_post_field_settings( $post_type );
+        if ( !isset( $fields[$field]['type'] ) || !in_array( $fields[$field]['type'], [ 'tags', 'multi_select' ], true ) ){
+            return new WP_Error( __FUNCTION__, 'Not a tags or multi-select field of: ' . $post_type, [ 'status' => 400 ] );
+        }
         if ( isset( $fields[$field]['private'] ) && $fields[$field]['private'] === true ){
             $options = $wpdb->get_col( $wpdb->prepare("
                 SELECT DISTINCT pm.meta_value
