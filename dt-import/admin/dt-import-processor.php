@@ -249,6 +249,10 @@ class DT_CSV_Import_Processor {
                 break;
 
             case 'number':
+                // Accept thousands separators such as 1,200, but not decimal commas such as 1,5.
+                if ( preg_match( '/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/', trim( $raw_value ) ) ) {
+                    $raw_value = str_replace( ',', '', $raw_value );
+                }
                 if ( !is_numeric( $raw_value ) ) {
                     throw new Exception( "Invalid number: {$raw_value}" );
                 }
