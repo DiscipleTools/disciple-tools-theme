@@ -299,7 +299,7 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
          *
          * @return bool
          */
-        public static function verify_ip_address( $site_key ) {
+        public static function verify_ip_address( $site_key = '' ) {
             $requester_ip_address = self::get_real_ip_address();
 
             if ( empty( $requester_ip_address ) ) {
