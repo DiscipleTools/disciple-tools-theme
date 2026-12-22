@@ -130,7 +130,7 @@ if ( ! defined( 'DT_FUNCTIONS_READY' ) ){
             if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
                 return true;
             }
-            if ( isset( $_GET['rest_route'] ) ) {
+            if ( !empty( $_GET['rest_route'] ) ) {
                 $rest_route = '/' . trim( sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ), '\\/' );
                 return $namespace ? strpos( $rest_route, $namespace ) !== false : true;
             }
@@ -945,6 +945,16 @@ if ( ! defined( 'DT_FUNCTIONS_READY' ) ){
         }
     }
     add_action( 'wp_ajax_dismissed_notice_handler', 'dt_hook_ajax_notice_handler' );
+
+    /**
+     * Plugins can declare dt_hook_ajax_notice_handler() first, so the permission is checked before any handler runs.
+     */
+    function dt_check_notice_permission(){
+        if ( !current_user_can( 'manage_dt' ) ){
+            wp_send_json_error( null, 403 );
+        }
+    }
+    add_action( 'wp_ajax_dismissed_notice_handler', 'dt_check_notice_permission', 1 );
 
     if ( !function_exists( 'dt_get_global_languages_list' ) ){
         function dt_get_global_languages_list(){
