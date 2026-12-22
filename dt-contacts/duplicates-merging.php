@@ -433,12 +433,18 @@ class DT_Duplicate_Checker_And_Merging {
         return false;
     }
 
+    private static function get_duplicate_data( array $post ): array {
+        $duplicate_data = DT_Posts::unserialize_without_objects( $post['duplicate_data'] ?? [] );
+        $override = is_array( $duplicate_data ) ? ( $duplicate_data['override'] ?? null ) : null;
+        return is_array( $override ) ? [ 'override' => array_values( array_filter( array_map( 'intval', array_filter( $override, 'is_scalar' ) ) ) ) ] : [];
+    }
+
     public static function dismiss_duplicate( $post_type, int $post_id, int $dismiss_id ) {
         $post = DT_Posts::get_post( $post_type, $post_id );
         if ( is_wp_error( $post ) ){
             return $post;
         }
-        $duplicate_data = isset( $post['duplicate_data'] ) ? ( is_array( $post['duplicate_data'] ) ? $post['duplicate_data'] : unserialize( $post['duplicate_data'] ) ) : [];
+        $duplicate_data = self::get_duplicate_data( $post );
         if ( !in_array( $dismiss_id, $duplicate_data['override'] ?? [] ) ) {
             $duplicate_data['override'][] = $dismiss_id;
         }
@@ -450,7 +456,7 @@ class DT_Duplicate_Checker_And_Merging {
         if ( is_wp_error( $post ) ){
             return $post;
         }
-        $duplicate_data = isset( $post['duplicate_data'] ) ? ( is_array( $post['duplicate_data'] ) ? $post['duplicate_data'] : unserialize( $post['duplicate_data'] ) ) : [];
+        $duplicate_data = self::get_duplicate_data( $post );
         $possible_duplicates = self::ids_of_non_dismissed_duplicates( $post_type, $post_id, false );
 
         foreach ( $possible_duplicates['ids'] as $dup_id ){
@@ -471,6 +477,60 @@ class DT_Duplicate_Checker_And_Merging {
             return self::merge_posts( $body['post_type'], $body['primary_post_id'], $body['archiving_post_id'], $body['values'], $body['merge_comments'] );
         }
         return false;
+    }
+
+    /**
+     * The files of both records, for each file or image field the archived record adds something to.
+     */
+    private static function get_merged_files( array $field_settings, int $primary_post_id, int $archiving_post_id ): array {
+        $merged = [];
+        foreach ( $field_settings as $field_id => $field ) {
+            $type = $field['type'] ?? '';
+            if ( !in_array( $type, [ 'file_upload', 'image' ], true ) || !empty( $field['private'] ) ) {
+                continue;
+            }
+            $primary_files = get_post_meta( $primary_post_id, $field_id, true );
+            $archived_files = get_post_meta( $archiving_post_id, $field_id, true );
+            if ( empty( $archived_files ) || ( $type === 'image' && !empty( $primary_files ) ) ) {
+                continue;
+            }
+            $merged[ $field_id ] = $type === 'image' ? $archived_files : array_merge( (array) ( $primary_files ?: [] ), (array) $archived_files );
+        }
+        return $merged;
+    }
+
+    /**
+     * Submitted links that come from the archived record are added to the primary record as new links,
+     * except those the primary record keeps already.
+     */
+    private static function get_merged_links( array $links, array $primary_links, bool $is_forced = false ): array {
+        $primary_links = array_column( $primary_links, null, 'meta_id' );
+        $kept = $is_forced ? [] : $primary_links;
+        $merged = [];
+        $added = [];
+        foreach ( $links as $link ) {
+            $meta_id = (int) ( $link['meta_id'] ?? 0 );
+            if ( isset( $primary_links[ $meta_id ] ) ) {
+                $merged[] = $link;
+                unset( $kept[ $meta_id ] );
+                if ( empty( $link['delete'] ) ) {
+                    $kept[ $meta_id ] = $link + $primary_links[ $meta_id ];
+                }
+            } elseif ( empty( $link['delete'] ) ) {
+                unset( $link['meta_id'] );
+                $added[] = $link;
+            }
+        }
+        foreach ( $added as $link ) {
+            foreach ( $kept as $kept_link ) {
+                if ( ( $kept_link['value'] ?? '' ) === ( $link['value'] ?? '' ) && ( $kept_link['type'] ?? '' ) === ( $link['type'] ?? '' ) ) {
+                    continue 2;
+                }
+            }
+            $merged[] = $link;
+            $kept[] = $link;
+        }
+        return $merged;
     }
 
     public static function merge_posts( $post_type, $primary_post_id, $archiving_post_id, $args, $merge_comments = false ){
@@ -500,11 +560,48 @@ class DT_Duplicate_Checker_And_Merging {
             }
         }
 
+        // Readonly values are copied from the archived record below, never taken from the request.
+        foreach ( array_keys( $args ) as $field_id ) {
+            if ( !empty( $field_settings[ $field_id ]['readonly'] ) ) {
+                unset( $args[ $field_id ] );
+            }
+        }
+
+        $file_updates = self::get_merged_files( $field_settings, (int) $primary_post_id, (int) $archiving_post_id );
+        foreach ( $args as $field_id => $value ) {
+            $field_type = $field_settings[ $field_id ]['type'] ?? '';
+            if ( $field_type === 'link' && isset( $value['values'] ) ) {
+                $args[ $field_id ]['values'] = self::get_merged_links( $value['values'], $primary_post[ $field_id ] ?? [], !empty( $value['force_values'] ) );
+            }
+            if ( in_array( $field_type, [ 'file_upload', 'image' ], true ) ) {
+                unset( $args[ $field_id ] );
+            }
+        }
+
+        // The merge saves with permission checks off, so check the requested values here.
+        $restricted = DT_Posts::check_restricted_fields( $post_type, $args, (int) $primary_post_id );
+        if ( is_wp_error( $restricted ) ) {
+            return $restricted;
+        }
+        $post_settings = DT_Posts::get_post_settings( $post_type );
+        $existing_connections = [];
+        foreach ( $post_settings['connection_types'] as $connection_type ) {
+            $existing_connections[ $connection_type ] = array_merge( $primary_post[ $connection_type ] ?? [], $archiving_post[ $connection_type ] ?? [] );
+        }
+        $allowed_connections = DT_Posts::check_new_connection_permissions( $post_settings, $args, $existing_connections );
+        if ( is_wp_error( $allowed_connections ) ) {
+            return $allowed_connections;
+        }
+        if ( !empty( $archiving_post['corresponds_to_user'] ) && !DT_Posts::can_link_users() ) {
+            return new WP_Error( __METHOD__, 'You do not have permission to archive a contact that is linked to a user', [ 'status' => 403 ] );
+        }
+
         // Capture incoming pre-formatted updated archiving values
-        $update = $args;
+        $update = array_merge( $args, $file_updates );
 
         // Merge other hidden fields & types not previously captured during manual field selections
-        $update_for_duplicate = [];
+        // Files move to the primary record, so deleting the archived one doesn't delete them.
+        $update_for_duplicate = array_fill_keys( array_keys( $file_updates ), '' );
         foreach ( $archiving_post as $key => $fields ) {
             $field_type = $field_settings[ $key ]['type'] ?? null;
             if ( ! isset( $update[ $key ] ) && ! empty( $fields ) && isset( $field_settings[ $key ] ) ) {
@@ -526,7 +623,13 @@ class DT_Duplicate_Checker_And_Merging {
                 if ( $field_type === 'number' && empty( $primary_post[ $key ] ) ) {
                     $update[ $key ] = $fields;
                 }
-                if ( $field_type === 'date' && empty( $primary_post[ $key ] ) ) {
+                if ( $field_type === 'link' ) {
+                    $links = self::get_merged_links( $fields, $primary_post[ $key ] ?? [] );
+                    if ( !empty( $links ) ) {
+                        $update[ $key ]['values'] = $links;
+                    }
+                }
+                if ( in_array( $field_type, [ 'date', 'datetime' ], true ) && empty( $primary_post[ $key ] ) ) {
                     $update[ $key ] = $fields['timestamp'] ?? '';
                 }
                 if ( $field_type === 'array' && empty( $primary_post[ $key ] ) ) {
@@ -625,22 +728,44 @@ class DT_Duplicate_Checker_And_Merging {
             }
         }
 
-        // copy over private fields and tasks
+        // Copy over private fields and tasks. A field that holds one value per user keeps the value of the primary record.
         global $wpdb;
+        $single_value_types = [ 'text', 'textarea', 'date', 'datetime', 'key_select', 'boolean', 'number' ];
+        $single_value_fields = array_filter( $field_settings, function ( $field ) use ( $single_value_types ) {
+            return !empty( $field['private'] ) && in_array( $field['type'], $single_value_types, true );
+        } );
+        $single_value_keys_sql = dt_array_to_sql( array_keys( $single_value_fields ) ?: [ 'none' ] );
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // a cleared field has an empty row
+        $wpdb->query( $wpdb->prepare( "
+            DELETE FROM $wpdb->dt_post_user_meta WHERE post_id = %d AND meta_key IN ( $single_value_keys_sql ) AND meta_value = ''
+        ", $primary_post_id ) );
         $wpdb->query( $wpdb->prepare( "
             INSERT INTO $wpdb->dt_post_user_meta (user_id, post_id, meta_key, meta_value, date, category)
-            SELECT user_id, %d, meta_key, meta_value, date, category
-            FROM $wpdb->dt_post_user_meta
-            WHERE post_id = %d
+            SELECT archived.user_id, %d, archived.meta_key, archived.meta_value, archived.date, archived.category
+            FROM $wpdb->dt_post_user_meta archived
+            WHERE archived.post_id = %d
             AND NOT EXISTS (SELECT 1
-            FROM $wpdb->dt_post_user_meta
-            WHERE user_id = user_id
-            AND post_id = %d
-            AND meta_key = meta_key
-            AND meta_value = meta_value
-            AND date = date
-            AND category = category)
+            FROM $wpdb->dt_post_user_meta existing
+            WHERE existing.user_id = archived.user_id
+            AND existing.post_id = %d
+            AND existing.meta_key = archived.meta_key
+            AND ( archived.meta_key IN ( $single_value_keys_sql ) OR (
+                existing.meta_value <=> archived.meta_value
+                AND existing.date <=> archived.date
+                AND existing.category <=> archived.category
+            ) ) )
         ", $primary_post_id, $archiving_post_id, $primary_post_id ) );
+        // phpcs:enable
+
+        // The private values this user chose are saved as this user, before the merge continues as the Duplicate Checker.
+        $chosen_values = array_intersect_key( $args, $single_value_fields );
+        if ( !empty( $chosen_values ) ) {
+            $saved = DT_Posts::update_post( $post_type, $primary_post_id, $chosen_values, true, false );
+            if ( is_wp_error( $saved ) ) {
+                return $saved;
+            }
+        }
 
         // copy over users the contact is shared with.
         $wpdb->query( $wpdb->prepare( "
@@ -653,8 +778,9 @@ class DT_Duplicate_Checker_And_Merging {
 
         //Keep duplicate data override info.
         if ( isset( $field_settings['duplicate_data'] ) ) {
-            $primary_post['duplicate_data']['override'] = array_merge( $primary_post['duplicate_data']['override'] ?? [], $archiving_post['duplicate_data']['override'] ?? [] );
-            $update['duplicate_data']                   = $primary_post['duplicate_data'];
+            $update['duplicate_data'] = [
+                'override' => array_merge( self::get_duplicate_data( $primary_post )['override'] ?? [], self::get_duplicate_data( $archiving_post )['override'] ?? [] )
+            ];
         }
 
         $current_user_id = get_current_user_id();

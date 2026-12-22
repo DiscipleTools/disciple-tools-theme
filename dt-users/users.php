@@ -30,10 +30,8 @@ class Disciple_Tools_Users
     public static function can_update( int $user_id ){
         if ( get_current_user_id() === $user_id ){
             return true;
-        } else if ( current_user_can( 'list_users' ) ){
-            return true;
         }
-        return false;
+        return current_user_can( 'list_users' ) && is_user_member_of_blog( $user_id );
     }
 
     /**
@@ -42,16 +40,28 @@ class Disciple_Tools_Users
      * @return bool
      */
     public static function can_view( int $user_id ){
-        if ( get_current_user_id() === $user_id ){
-            return true;
-        } else if ( current_user_can( 'list_users' ) ){
-            return true;
-        }
-        return false;
+        return self::can_update( $user_id );
+    }
+
+    /**
+     * Whether the current user may link a contact to a user being added. Replacing an existing link needs more rights.
+     */
+    public static function can_link_contact_to_new_user( int $contact_id ): bool {
+        return DT_Posts::can_update( 'contacts', $contact_id ) && ( empty( self::get_user_for_contact( $contact_id ) ) || DT_Posts::can_link_users() );
+    }
+
+    /**
+     * Whether the current user may change the roles and sources of this user. Only administrators may do so for
+     * administrators, and only D.T admins for D.T admins.
+     */
+    private static function can_change_rights_of( int $user_id ): bool {
+        $user = get_userdata( $user_id );
+        return current_user_can( 'promote_user', $user_id )
+            || ( current_user_can( 'manage_dt' ) && $user && !in_array( 'administrator', (array) $user->roles, true ) );
     }
 
     public static function current_user_can_upgrade_users(){
-        return current_user_can( 'list_users' ) || current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
+        return current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
     }
 
     /**
@@ -346,7 +356,7 @@ class Disciple_Tools_Users
                 //extra information for the dispatcher
                 if ( current_user_can( 'dt_all_access_contacts' ) && !$get_all ){
                     $workload_status = get_user_option( 'workload_status', $user->ID );
-                    if ( $workload_status && isset( $workload_status_options[ $workload_status ]['color'] ) ) {
+                    if ( $workload_status && is_string( $workload_status ) && isset( $workload_status_options[ $workload_status ]['color'] ) ) {
                         $u['status_color'] = $workload_status_options[$workload_status]['color'];
                     }
                     $u['update_needed'] = $update_needed['user-' . $user->ID] ?? 0;
@@ -488,9 +498,9 @@ class Disciple_Tools_Users
 
         if ( !current_user_can( 'create_users' ) && DT_User_Management::non_admins_can_make_users() ) {
             $user_roles = [ 'multiplier' ];
-            if ( $corresponds_to_contact && ! DT_Posts::can_view( 'contacts', (int) $corresponds_to_contact ) ) {
-                return new WP_Error( 'no_permissions', "You don't have permission to create a user for this contact", [ 'status' => 401 ] );
-            }
+        }
+        if ( $corresponds_to_contact && ! self::can_link_contact_to_new_user( (int) $corresponds_to_contact ) ) {
+            return new WP_Error( 'no_permissions', "You don't have permission to create a user for this contact", [ 'status' => 401 ] );
         }
         if ( $corresponds_to_contact ){
             $existing_contact = DT_Posts::get_post( 'contacts', $corresponds_to_contact, true, false );
@@ -515,11 +525,14 @@ class Disciple_Tools_Users
             } else {
 
                 $blog_id = get_current_blog_id();
-                $addition = add_user_to_blog( $blog_id, $user_id, $user_roles[0] ?? 'multiplier' );
+                $addition = add_user_to_blog( $blog_id, $user_id, 'registered' );
                 if ( is_wp_error( $addition ) ) {
                     return new WP_Error( 'failed_to_add_user', __( 'Failed to add user to site.', 'disciple_tools' ), [ 'status' => 409 ] );
                 }
                 self::save_user_roles( $user_id, $user_roles );
+                if ( !$corresponds_to_contact ) {
+                    self::create_contact_for_user( $user_id );
+                }
             }
         } else {
             $user_id = register_new_user( $user_name, $user_email );
@@ -672,6 +685,7 @@ class Disciple_Tools_Users
                 }
             } else {
                 $contact = get_post( $corresponds_to_contact );
+                self::restore_contact_link( (int) $user_id, (int) $corresponds_to_contact );
                 if ( $contact && $contact->post_title != $user->display_name && $user->display_name != $user->user_login ){
                     DT_Posts::update_post( 'contacts', $corresponds_to_contact, [
                         'title' => $user->display_name
@@ -690,6 +704,15 @@ class Disciple_Tools_Users
             }
         }
         return false;
+    }
+
+    /**
+     * Link the contact to its user again, for a user who was removed from the site and added again.
+     */
+    public static function restore_contact_link( int $user_id, int $contact_id ){
+        if ( get_post_type( $contact_id ) === 'contacts' && empty( get_post_meta( $contact_id, 'corresponds_to_user', true ) ) ){
+            update_post_meta( $contact_id, 'corresponds_to_user', $user_id );
+        }
     }
 
     public static function save_user_roles( $user_id, $roles ){
@@ -852,11 +875,15 @@ class Disciple_Tools_Users
         if ( !$user ){
             return new WP_Error( 'user_id', 'User does not exist', [ 'status' => 400 ] );
         }
-        if ( isset( $body['user_status'] ) ) {
-            return update_user_option( $user->ID, 'user_status', $body['user_status'] );
-        }
-        if ( isset( $body['workload_status'] ) ) {
-            return update_user_option( $user->ID, 'workload_status', $body['workload_status'] );
+        foreach ( [ 'user_status', 'workload_status' ] as $status_key ) {
+            if ( isset( $body[ $status_key ] ) ) {
+                $status_options = self::get_users_fields()[ $status_key ]['options'] ?? [];
+                $clears_workload = $status_key === 'workload_status' && $body[ $status_key ] === '';
+                if ( !$clears_workload && ( !is_string( $body[ $status_key ] ) || !isset( $status_options[ $body[ $status_key ] ] ) ) ) {
+                    return new WP_Error( __METHOD__, 'Invalid ' . $status_key, [ 'status' => 400 ] );
+                }
+                return update_user_option( $user->ID, $status_key, $body[ $status_key ] );
+            }
         }
         if ( !empty( $body['add_location'] ) ){
             return self::add_user_location( $body['add_location'], $user->ID );
@@ -871,11 +898,14 @@ class Disciple_Tools_Users
             return self::remove_date_availability( $body['remove_unavailability'], $user->ID );
         }
         if ( isset( $body['save_roles'] ) ){
+            if ( !self::current_user_can_upgrade_users() || !self::can_change_rights_of( (int) $user->ID ) ){
+                return new WP_Error( __METHOD__, 'Missing Permissions', [ 'status' => 403 ] );
+            }
             return self::save_user_roles( $user_id, $body['save_roles'] );
         }
         if ( isset( $body['allowed_sources'] ) ){
             // If the current user can't promote users or edit this particular user, bail.
-            if ( !current_user_can( 'promote_users' ) ) {
+            if ( !current_user_can( 'promote_users' ) || !self::can_change_rights_of( (int) $user->ID ) ) {
                 return false;
             }
             $allowed_sources = [];
@@ -964,6 +994,21 @@ class Disciple_Tools_Users
     }
 
     /**
+     * Whether the current user may toggle this user meta key: a notification channel, following all contacts for those
+     * who can see them all, or a key a plugin declares.
+     */
+    public static function is_preference_key( $key ): bool {
+        $keys = current_user_can( 'dt_all_access_contacts' ) ? [ 'dt_follow_all' ] : [];
+        $notifications = dt_get_site_notification_defaults();
+        foreach ( array_keys( $notifications['types'] ?? [] ) as $type ) {
+            foreach ( array_keys( $notifications['channels'] ?? [] ) as $channel ) {
+                $keys[] = $type . '_' . $channel;
+            }
+        }
+        return in_array( $key, apply_filters( 'dt_user_preference_keys', $keys ), true );
+    }
+
+    /**
      * Switch user preference for notifications and availability meta fields.
      *
      * @param int $user_id
@@ -979,7 +1024,8 @@ class Disciple_Tools_Users
 
         $default = false;
         if ( $type === 'notifications' ){
-            $default = true;
+            // other channels are off until the user switches them on
+            $default = (bool) preg_match( '/_(web|email)$/', $preference_key );
         }
 
         if ( $value === '' ){
@@ -1007,6 +1053,50 @@ class Disciple_Tools_Users
     }
 
     /**
+     * Keys of user links that plugins handle without registering a magic link type.
+     */
+    public static function get_declared_app_keys(): array {
+        return (array) apply_filters( 'dt_user_app_keys', [ 'personal_migration_app_export' ] );
+    }
+
+    private static function is_contact_app( string $app_key ): bool {
+        return ( DT_Magic_URL::registered_types_static( true )[$app_key]['post_type'] ?? '' ) === 'contacts';
+    }
+
+    /**
+     * The key of the user's link to an app, or an empty string when the app is off. Links to contact apps are looked up
+     * on the user's contact.
+     */
+    public static function get_app_key( int $user_id, string $app_key ): string {
+        if ( self::is_contact_app( $app_key ) ) {
+            $contact_id = self::get_contact_for_user( $user_id );
+            return is_int( $contact_id ) ? (string) get_post_meta( $contact_id, $app_key, true ) : '';
+        }
+        $key = get_user_option( $app_key, $user_id );
+        return is_string( $key ) && $key !== '0' ? $key : '';
+    }
+
+    /**
+     * Whether the user of this contact switched a contact app off. Its link isn't created again until it is switched on.
+     */
+    public static function is_contact_app_switched_off( int $contact_id, string $app_key ): bool {
+        $user_id = (int) get_post_meta( $contact_id, 'corresponds_to_user', true );
+        return $user_id && self::is_contact_app( $app_key ) && get_user_option( $app_key, $user_id ) === '0'
+            && empty( get_post_meta( $contact_id, $app_key, true ) );
+    }
+
+    /**
+     * Whether a key can be switched on and off for a user: a registered user or contact app, or a key a plugin declares.
+     */
+    public static function is_user_app_key( $app_key ): bool {
+        if ( !is_string( $app_key ) ) {
+            return false;
+        }
+        $registered_post_type = DT_Magic_URL::registered_types_static( true )[$app_key]['post_type'] ?? '';
+        return in_array( $registered_post_type, [ 'user', 'contacts' ], true ) || in_array( $app_key, self::get_declared_app_keys(), true );
+    }
+
+    /**
      * Magic link user app switch
      *
      * @param int $user_id
@@ -1015,22 +1105,39 @@ class Disciple_Tools_Users
      */
     public static function app_switch( int $user_id, string $preference_key ) {
 
-        $value = get_user_option( $preference_key, $user_id );
+        $value = self::get_app_key( $user_id, $preference_key );
         $hash = dt_create_unique_key();
 
         $contact = self::get_contact_for_user( $user_id );
+        $contact = is_int( $contact ) ? $contact : null;
 
-        if ( $value === '' || $value === false || $value === '0' ){
-            if ( isset( $contact ) ) {
+        // Links to contact apps are looked up on the contact, so the key is kept there too.
+        $is_contact_app = self::is_contact_app( $preference_key );
+        if ( $is_contact_app ) {
+            if ( empty( $contact ) || get_post_type( $contact ) !== 'contacts' ) {
+                return [
+                    'status'  => false,
+                    'message' => 'This user has no contact record.'
+                ];
+            }
+        }
+
+        if ( $value === '' ){
+            $status = update_user_option( $user_id, $preference_key, $hash );
+            if ( $is_contact_app ) {
                 update_post_meta( $contact, $preference_key, $hash );
             }
-            $status = update_user_option( $user_id, $preference_key, $hash );
             $action = $hash;
         } else {
             if ( isset( $contact ) ) {
                 delete_post_meta( $contact, $preference_key );
             }
-            $status = delete_user_option( $user_id, $preference_key );
+            if ( $is_contact_app ) {
+                update_user_option( $user_id, $preference_key, '0' );
+                $status = true;
+            } else {
+                $status = delete_user_option( $user_id, $preference_key );
+            }
             $action = 'removed';
         }
 
@@ -1423,10 +1530,11 @@ class Disciple_Tools_Users
         $apps = [];
         foreach ( apply_filters( 'dt_settings_apps_list', [] ) ?? [] as $app_key => $app_value ) {
             if ( $app_value['settings_display'] ?? true ) {
+                $app_user_key = self::get_app_key( get_current_user_id(), $app_key );
                 $apps[] = [
                     'label'       => $app_value['label'],
                     'description' => $app_value['description'],
-                    'link'        => get_user_option( $app_key ) ? trailingslashit( trailingslashit( site_url() ) . $app_value['url_base'] ) . get_user_option( $app_key ) : ''
+                    'link'        => $app_user_key ? trailingslashit( trailingslashit( site_url() ) . $app_value['url_base'] ) . $app_user_key : ''
                 ];
             }
         }
@@ -1470,7 +1578,7 @@ class Disciple_Tools_Users
         $options  = dt_get_site_custom_lists()['user_workload_status'] ?? [];
 
         $workload_response = [];
-        if ( isset( $options[ $workload ] ) ) {
+        if ( is_string( $workload ) && isset( $options[ $workload ] ) ) {
             $workload_response       = $options[ $workload ];
             $workload_response['id'] = $workload;
         }

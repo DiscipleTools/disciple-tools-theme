@@ -68,21 +68,46 @@ class DT_User_Metrics {
         $allowed_field_types_sql = dt_array_to_sql( $allowed_field_types );
         $allowed_post_statuses_sql = dt_array_to_sql( [ 'publish' ] );
 
-        //phpcs:disable
-        $user_activity = $wpdb->get_results( $wpdb->prepare( "
-            SELECT hist_time, action, object_name, meta_key, meta_value, object_type, object_id, object_subtype, object_note, p.post_type, a.field_type
-            FROM $wpdb->dt_activity_log a
-            LEFT JOIN $wpdb->posts p
-            ON a.object_id = p.ID
-            WHERE user_id = %s
-            AND action IN ( $allowed_actions_sql )
-            AND p.post_type IN ( $allowed_post_types_sql )
-            AND p.post_status IN ( $allowed_post_statuses_sql )
-            AND a.field_type IN ( $allowed_field_types_sql )
-            ORDER BY `hist_time` DESC
-            LIMIT 100
-        ", $user_id ) );
-        //phpcs:enable
+        $dt_post_types = DT_Posts::get_post_types();
+        $user_activity = [];
+        $viewable = [];
+        // read on past records the viewer can't see, up to a limit
+        for ( $offset = 0; $offset < 2000; $offset += 200 ) {
+            //phpcs:disable
+            $rows = $wpdb->get_results( $wpdb->prepare( "
+                SELECT hist_time, action, object_name, meta_key, meta_value, object_type, object_id, object_subtype, object_note, p.post_type, a.field_type
+                FROM $wpdb->dt_activity_log a
+                LEFT JOIN $wpdb->posts p
+                ON a.object_id = p.ID
+                WHERE user_id = %s
+                AND action IN ( $allowed_actions_sql )
+                AND p.post_type IN ( $allowed_post_types_sql )
+                AND p.post_status IN ( $allowed_post_statuses_sql )
+                AND a.field_type IN ( $allowed_field_types_sql )
+                ORDER BY `hist_time` DESC, a.histid DESC
+                LIMIT %d, 200
+            ", $user_id, $offset ) );
+            //phpcs:enable
+            $new_ids = [];
+            foreach ( $rows as $a ) {
+                if ( in_array( $a->post_type, $dt_post_types, true ) && !isset( $viewable[$a->object_id] ) ) {
+                    $viewable[$a->object_id] = false;
+                    $new_ids[$a->post_type][] = (int) $a->object_id;
+                }
+            }
+            foreach ( $new_ids as $post_type => $ids ) {
+                $viewable = array_fill_keys( DT_Posts::get_viewable_ids( $post_type, $ids ), true ) + $viewable;
+            }
+            foreach ( $rows as $a ) {
+                if ( $viewable[$a->object_id] ?? true ) {
+                    $user_activity[] = $a;
+                }
+            }
+            if ( count( $rows ) < 200 || count( $user_activity ) >= 100 ) {
+                break;
+            }
+        }
+        $user_activity = array_slice( $user_activity, 0, 100 );
 
         if ( ! empty( $user_activity ) ) {
 

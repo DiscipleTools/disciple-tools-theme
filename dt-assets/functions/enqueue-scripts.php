@@ -177,7 +177,7 @@ function dt_site_scripts() {
 
     $post_types = DT_Posts::get_post_types();
     if ( is_singular( $post_types ) ) {
-        $post = DT_Posts::get_post( get_post_type(), get_the_ID() );
+        $post = DT_Magic_URL::remove_hidden_link_keys( DT_Posts::get_post( get_post_type(), get_the_ID() ) );
         if ( !is_wp_error( $post ) ){
             $post_settings = DT_Posts::get_post_settings( $post_type );
             dt_theme_enqueue_script( 'jquery-mentions', 'dt-core/dependencies/jquery-mentions-input/jquery.mentionsInput.min.js', array( 'jquery' ), true );
@@ -267,7 +267,7 @@ function dt_site_scripts() {
                 'moment'
             ], true );
             wp_localize_script( 'dt-record-history', 'record_history_settings', [
-                'post'          => is_singular( $post_types ) ? DT_Posts::get_post( get_post_type(), get_the_ID() ) : [],
+                'post'          => is_singular( $post_types ) ? DT_Magic_URL::remove_hidden_link_keys( DT_Posts::get_post( get_post_type(), get_the_ID() ) ) : [],
                 'post_settings' => is_singular( $post_types ) ? DT_Posts::get_post_settings( get_post_type() ) : [],
                 'site_url'      => get_site_url( null, '/' ),
                 'translations'  => [

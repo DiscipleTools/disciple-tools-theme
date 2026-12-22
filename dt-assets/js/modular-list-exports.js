@@ -361,6 +361,8 @@
                           '/' +
                           token;
                         csv_row.push(url);
+                      } else {
+                        csv_row.push('');
                       }
                     }
                     break;

@@ -362,7 +362,7 @@ class Disciple_Tools_Tab_Custom_Tiles extends Disciple_Tools_Abstract_Menu_Base
             if ( !empty( $order ) ){
                 //update order of field in a tile.
                 foreach ( $order as $index => $tile_order ){
-                    if ( $tile_order['key'] !== 'no_tile' ){
+                    if ( $tile_order['key'] !== 'no_tile' && Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( DT_Posts::get_post_tiles( $post_type ), $tile_order['key'] ) ){
                         if ( !isset( $tile_options[$post_type][$tile_order['key']] ) ){
                             $tile_options[$post_type][$tile_order['key']] = [];
                         }
@@ -657,6 +657,9 @@ class Disciple_Tools_Tab_Custom_Tiles extends Disciple_Tools_Abstract_Menu_Base
             return;
         }
 
+        if ( !Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( DT_Posts::get_post_tiles( $post_type ), $tile_key ) ){
+            return;
+        }
         if ( !isset( $tile_options[$post_type][$tile_key] ) ){
             $tile_options[$post_type][$tile_key] = [];
         }

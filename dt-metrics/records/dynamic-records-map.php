@@ -173,6 +173,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
 
     public function post_type_geojson( WP_REST_Request $request ){
         $response = [];
+        $has_more = false;
         $params = $request->get_json_params() ?? $request->get_body_params();
         $offset = !empty( $params['offset'] ) ? $params['offset'] : 0;
         $limit = !empty( $params['limit'] ) ? $params['limit'] : 500000;
@@ -199,6 +200,12 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
                 $has_permission = true;
             }
 
+            // Other keys, such as the ones of contact details, would reveal who a value belongs to.
+            if ( in_array( $params['field_type'] ?? '', [ 'key_select', 'multi_select' ], true ) ) {
+                $field_type = is_string( $params['field_key'] ?? null ) ? DT_Posts::get_post_field_settings( $params['post_type'] )[$params['field_key']]['type'] ?? '' : '';
+                $has_permission = $has_permission && in_array( $field_type, [ 'key_select', 'multi_select' ], true );
+            }
+
             if ( $has_permission ) {
 
                 // Determine type of query to be executed, based on incoming slug.
@@ -208,6 +215,8 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
 
                 // Execute request query.
                 $response = Disciple_Tools_Mapping_Queries::post_type_geojson( $params['post_type'], $params, $offset, $limit );
+                $has_more = count( $response['features'] ) >= (int) $limit;
+                $response = $this->remove_hidden_contacts( $response );
 
                 // Ensure to unset user_id for security reasons.
                 unset( $params['user_id'] );
@@ -216,7 +225,8 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
 
         return [
             'request' => $params,
-            'response' => $response
+            'response' => $response,
+            'has_more' => $has_more
         ];
     }
 
@@ -236,7 +246,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
         $has_all_access = current_user_can( 'dt_all_access_' . $post_type ) || current_user_can( 'view_project_metrics' );
 
         if ( $this->base_slug === 'records' ) {
-            if ( !$has_all_access ) {
+            if ( !$has_all_access || !$this->can_filter_all_records_by( $post_type, $query ) ) {
                 return new WP_Error( __METHOD__, 'You do not have permission for this.', [ 'status' => 403 ] );
             }
             return $query;
@@ -245,10 +255,51 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
         if ( !current_user_can( 'access_' . $post_type ) ) {
             return new WP_Error( __METHOD__, 'You do not have permission for this.', [ 'status' => 403 ] );
         }
-        if ( !$has_all_access ) {
+        if ( !$has_all_access || !$this->can_filter_all_records_by( $post_type, $query ) ) {
             $query['shared_with'] = [ 'me' ];
         }
         return $query;
+    }
+
+    /**
+     * Whether the current user may run this query on all records. A match on a name, text or contact detail would reveal
+     * it for records the user can't view.
+     */
+    private function can_filter_all_records_by( $post_type, $query ): bool {
+        if ( DT_Posts::can_view_all( $post_type ) || !is_array( $query ) ) {
+            return true;
+        }
+        $field_settings = DT_Posts::get_post_field_settings( $post_type );
+        foreach ( $query as $key => $value ) {
+            $is_text = $key === 'name' || in_array( $field_settings[$key]['type'] ?? '', [ 'text', 'textarea', 'communication_channel', 'link' ], true );
+            if ( ( is_string( $key ) && $is_text ) || ( is_array( $value ) && !$this->can_filter_all_records_by( $post_type, $value ) ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Leave out private contacts the viewer cannot view, from map features or a list of rows.
+     */
+    private function remove_hidden_contacts( $result ) {
+        if ( !is_array( $result ) ) {
+            return $result;
+        }
+        $has_features = isset( $result['features'] );
+        $rows = $has_features ? $result['features'] : $result;
+        $get_id = function ( $row ) {
+            return (int) ( $row['properties']['post_id'] ?? $row['post_id'] ?? 0 );
+        };
+        $hidden_ids = array_flip( DT_Posts::get_hidden_private_contact_ids( array_map( $get_id, $rows ) ) );
+        $rows = array_values( array_filter( $rows, function ( $row ) use ( $get_id, $hidden_ids ) {
+            return !isset( $hidden_ids[ $get_id( $row ) ] );
+        } ) );
+        if ( $has_features ) {
+            $result['features'] = $rows;
+            return $result;
+        }
+        return $rows;
     }
 
     public function cluster_geojson( WP_REST_Request $request ) {
@@ -265,7 +316,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
             return $query;
         }
 
-        return Disciple_Tools_Mapping_Queries::cluster_geojson( $post_type, $query );
+        return $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::cluster_geojson( $post_type, $query ) );
     }
 
 
@@ -311,7 +362,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
             return $query;
         }
 
-        return Disciple_Tools_Mapping_Queries::query_under_location_grid_meta_id( $post_type, $grid_id, $query );
+        return $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::query_under_location_grid_meta_id( $post_type, $grid_id, $query ) );
     }
 
 
@@ -332,6 +383,6 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
             return $query;
         }
 
-        return Disciple_Tools_Mapping_Queries::points_geojson( $post_type, $query );
+        return $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::points_geojson( $post_type, $query ) );
     }
 }

@@ -18,15 +18,16 @@ class Disciple_Tools_Migration_0037 extends Disciple_Tools_Migration {
         if ( ! isset( $wpdb->dt_reports ) ){
             $wpdb->dt_reports = $wpdb->prefix . 'dt_reports';
         }
-        $column_exists = $wpdb->query( $wpdb->prepare("
-            SELECT DISTINCT COUNT( COLUMN_NAME )
-            FROM INFORMATION_SCHEMA.COLUMNS
-            WHERE TABLE_SCHEMA = %s
-            AND TABLE_NAME = '{$wpdb->dt_reports}'
-            AND COLUMN_NAME = %s;
-        ", DB_NAME, 'report_source' ));
+        $table_exists = !empty( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->dt_reports ) ) ) );
+        $columns = $table_exists ? $wpdb->get_col( "SHOW COLUMNS FROM $wpdb->dt_reports" ) : [];
+        $has_old_layout = in_array( 'report_source', $columns, true );
 
-        if ( $column_exists == 1 ){
+        // the table already has the new layout
+        if ( !empty( $columns ) && !$has_old_layout ){
+            return;
+        }
+
+        if ( $has_old_layout ){
             $old_table_data = $wpdb->get_results( "SELECT id, report_source, report_date FROM $wpdb->dt_reports", ARRAY_A );
         }
 

@@ -695,7 +695,7 @@ class DT_Contacts_Access extends DT_Module_Base {
             return $fields;
         }
         if ( isset( $fields['additional_meta']['created_from'] ) ){
-            $from_post = DT_Posts::get_post( 'contacts', $fields['additional_meta']['created_from'], true, false );
+            $from_post = DT_Posts::get_post( 'contacts', $fields['additional_meta']['created_from'] );
             if ( !is_wp_error( $from_post ) && isset( $from_post['type']['key'] ) && in_array( $from_post['type']['key'], [ 'access', 'access_placeholder', 'user' ] ) ){
                 $fields['type'] = 'access_placeholder';
             }

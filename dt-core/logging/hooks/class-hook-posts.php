@@ -63,7 +63,7 @@ class Disciple_Tools_Hook_Posts extends Disciple_Tools_Hook_Base {
                 if ( $user->display_name ) {
                     $activity['object_note'] = 'Created with site link: ' . $user->display_name;
                     if ( isset( $user->site_key ) ) {
-                        $activity['user_caps'] = $user->site_key;
+                        $activity['user_caps'] = 'site_link:' . (int) Site_Link_System::get_post_id_by_site_key( $user->site_key );
                     }
                 }
             }
@@ -124,6 +124,14 @@ class Disciple_Tools_Hook_Posts extends Disciple_Tools_Hook_Base {
         if ( in_array( $meta_key, $ignore_fields ) ) {
             return;
         }
+        // magic link keys are credentials and are never logged
+        if ( DT_Magic_URL::is_link_key( $meta_key ) ) {
+            return;
+        }
+        // neither are the secrets of a site link
+        if ( $parent_post['post_type'] === 'site_link_system' && in_array( $meta_key, [ 'token', 'site_key', 'dev_key' ], true ) ) {
+            return;
+        }
         if ( $parent_post['post_status'] === 'auto-draft' ) {
             return;
         }
@@ -166,7 +174,7 @@ class Disciple_Tools_Hook_Posts extends Disciple_Tools_Hook_Base {
         }
         if ( ! empty( $prev ) ) {
             if ( is_array( $meta_value ) ) {
-                $prev_value = maybe_unserialize( $prev[0]->meta_value );
+                $prev_value = DT_Posts::unserialize_without_objects( $prev[0]->meta_value );
             } else {
                 $prev_value = $prev[0]->meta_value;
             }

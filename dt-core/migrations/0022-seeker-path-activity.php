@@ -14,7 +14,10 @@ class Disciple_Tools_Migration_0022 extends Disciple_Tools_Migration
 
         global $wpdb;
         $field_settings = DT_Posts::get_post_field_settings( 'contacts' );
-        $seeker_path_options = $field_settings['seeker_path']['default'];
+        $seeker_path_options = $field_settings['seeker_path']['default'] ?? [];
+        if ( !is_array( $seeker_path_options ) || empty( $seeker_path_options ) ){
+            return;
+        }
         $option_keys = array_keys( $seeker_path_options );
 
         foreach ( array_reverse( $seeker_path_options ) as $option_key => $option_value ){

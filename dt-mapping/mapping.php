@@ -430,7 +430,7 @@ if ( ! class_exists( 'DT_Mapping_Module' ) ) {
         }
 
         public function modify_location_endpoint( WP_REST_Request $request ) {
-            if ( ! $this->permissions ) {
+            if ( ! $this->permissions || ! current_user_can( 'manage_dt' ) ) {
                 return new WP_Error( 'permissions', 'No permissions for the action.', [ 'status' => 401 ] );
             }
 
@@ -440,12 +440,15 @@ if ( ! class_exists( 'DT_Mapping_Module' ) ) {
         }
 
         public function delete_sublocation( WP_REST_Request $request ) {
-            if ( ! $this->permissions ) {
+            if ( ! $this->permissions || ! current_user_can( 'manage_dt' ) ) {
                 return new WP_Error( 'permissions', 'No permissions for the action.', [ 'status' => 401 ] );
             }
 
             $params = $request->get_params();
             $grid_id = $params['grid_id'];
+            if ( !DT_Mapping_Module_Admin::can_change_location( $grid_id ) ) {
+                return new WP_Error( __METHOD__, 'Only network administrators can change locations shared by all sites.', [ 'status' => 403 ] );
+            }
 
             // Check if grid_id is a custom geo
             global $wpdb;

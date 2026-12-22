@@ -1439,11 +1439,12 @@
         field_type: value.type,
         hidden: value.hidden || false,
         private: value.private || false, // Include private flag
+        readonly: value.readonly || false,
         icon: value.icon || null,
       }))
       .filter((field) => {
-        // Exclude hidden and private fields
-        return !field.hidden && !field.private;
+        // Exclude hidden, private and readonly fields
+        return !field.hidden && !field.private && !field.readonly;
       });
   }
 
@@ -1488,10 +1489,10 @@
     const iconLower = icon.trim().toLowerCase();
     if (iconLower.startsWith('mdi')) {
       // Font icon (Material Design Icons)
-      iconHtml = `<i class="${icon.trim()} dt-icon lightgray" style="font-size: 20px;"></i>`;
+      iconHtml = `<i class="${window.SHAREDFUNCTIONS.escapeHTML(icon.trim())} dt-icon lightgray" style="font-size: 20px;"></i>`;
     } else {
       // Image icon
-      iconHtml = `<img src="${icon.trim()}" class="dt-icon lightgray" alt="">`;
+      iconHtml = `<img src="${window.SHAREDFUNCTIONS.escapeHTML(icon.trim())}" class="dt-icon lightgray" alt="">`;
     }
 
     return $(iconHtml);

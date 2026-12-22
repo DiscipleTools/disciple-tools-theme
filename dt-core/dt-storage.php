@@ -48,11 +48,29 @@ class DT_Storage_API {
         ];
     }
 
+    private static function is_connection_blank( $connection ): bool {
+        return empty( $connection ) || ( empty( $connection['access_key'] ) && empty( $connection['secret_access_key'] ) && empty( $connection['region'] ) && empty( $connection['bucket'] ) && empty( $connection['endpoint'] ) );
+    }
+
+    /**
+     * Whether this site has no storage connection of its own and uses the one set for the whole network.
+     */
+    public static function uses_network_connection(): bool {
+        return self::has_network_connection() && self::is_connection_blank( get_option( 'dt_storage_connection', [] ) );
+    }
+
+    public static function has_network_connection(): bool {
+        return is_multisite() && !self::is_connection_blank( get_site_option( 'dt_storage_multisite_connection', [] ) );
+    }
+
     public static function get_settings(): array {
         // New single-connection flat format
         $connection = get_option( 'dt_storage_connection', [] );
 
-        if ( is_multisite() && ( empty( $connection ) || ( empty( $connection['access_key'] ) && empty( $connection['secret_access_key'] ) && empty( $connection['region'] ) && empty( $connection['bucket'] ) && empty( $connection['endpoint'] ) ) ) ) {
+        if ( is_multisite() && self::is_connection_blank( $connection ) ) {
+            if ( !empty( $connection['network_disabled'] ) ) {
+                return [];
+            }
             $connection = get_site_option( 'dt_storage_multisite_connection', [] );
             if ( !empty( $connection ) ) {
                 $connection = $connection;
@@ -80,18 +98,21 @@ class DT_Storage_API {
         if ( !isset( $cfg['access_key'], $cfg['secret_access_key'], $cfg['region'], $cfg['bucket'], $cfg['endpoint'] ) ) {
             return [ null, null, null ];
         }
-        $endpoint = self::validate_url( $cfg['endpoint'] );
         $class = '\\AsyncAws\\S3\\S3Client';
         if ( !class_exists( $class ) ) {
             return [ null, null, null ];
         }
-        $client = new $class([
+        $client_config = [
             'region' => $cfg['region'],
-            'endpoint' => $endpoint,
             'accessKeyId' => $cfg['access_key'],
             'accessKeySecret' => $cfg['secret_access_key'],
             'pathStyleEndpoint' => (bool) ( $cfg['path_style'] ?? false ),
-        ]);
+        ];
+        // without an endpoint, the client uses the one of AWS for the region
+        if ( trim( $cfg['endpoint'] ) !== '' ) {
+            $client_config['endpoint'] = self::validate_url( $cfg['endpoint'] );
+        }
+        $client = new $class( $client_config );
         return [ $client, $cfg['bucket'], $cfg['id'] ];
     }
 
@@ -400,7 +421,8 @@ class DT_Storage_API {
             $result['error_message'] = '';
 
         } catch ( Throwable $e ) {
-            $result['error_message'] = $e->getMessage();
+            // the message can hold the endpoint and bucket
+            $result['error_message'] = self::uses_network_connection() ? 'The network storage connection failed.' : $e->getMessage();
         } finally {
             if ( is_resource( $body_handle ) ) {
                 fclose( $body_handle );

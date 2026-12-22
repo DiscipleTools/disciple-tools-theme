@@ -591,7 +591,7 @@ class DT_Contacts_Base {
     public function dt_post_create_fields( $fields, $post_type ){
         if ( $post_type === 'contacts' ){
             if ( !isset( $fields['type'] ) && isset( $fields['additional_meta']['created_from'] ) ){
-                $from_post = DT_Posts::get_post( 'contacts', $fields['additional_meta']['created_from'], true, false );
+                $from_post = DT_Posts::get_post( 'contacts', $fields['additional_meta']['created_from'] );
                 if ( !is_wp_error( $from_post ) && isset( $from_post['type']['key'] ) ){
                     switch ( $from_post['type']['key'] ){
                         case 'personal':
@@ -664,7 +664,7 @@ class DT_Contacts_Base {
                     'meta_value' => true
                 ] );
                 foreach ( $following_all as $user ){
-                    if ( !in_array( $user->ID, $users_to_notify ) ){
+                    if ( user_can( $user, 'dt_all_access_contacts' ) && !in_array( $user->ID, $users_to_notify ) ){
                         $users_to_notify[] = $user->ID;
                     }
                 }
@@ -906,6 +906,10 @@ class DT_Contacts_Base {
                 if ( strpos( $activity->meta_key, 'quick_button_' ) !== false ){
                     $activity->old_value = 0;
                 }
+            }
+            $restricted = DT_Posts::check_restricted_fields( 'contacts', [ $activity->meta_key => $activity->old_value ?? '' ], (int) $contact_id );
+            if ( is_wp_error( $restricted ) ) {
+                return $restricted;
             }
             update_post_meta( $contact_id, $activity->meta_key, $activity->old_value ?? '' );
             return DT_Posts::get_post( 'contacts', $contact_id );

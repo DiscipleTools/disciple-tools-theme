@@ -423,8 +423,8 @@ class Disciple_Tools_Posts
                     $message = $activity->object_note;
                 } else {
                     // Parse meta_value to determine action
-                    $new_value = maybe_unserialize( $activity->meta_value );
-                    $old_value = maybe_unserialize( $field_update_old );
+                    $new_value = self::unserialize_without_objects( $activity->meta_value );
+                    $old_value = self::unserialize_without_objects( $field_update_old );
                     $field_name = isset( $fields[$activity->meta_key]['name'] ) ? $fields[$activity->meta_key]['name'] : $activity->meta_key;
 
                     if ( empty( $new_value ) || $new_value === 'value_deleted' ) {
@@ -609,7 +609,7 @@ class Disciple_Tools_Posts
                         }
                     }
                 } else if ( strpos( $activity->meta_key, '_details' ) !== false ) {
-                    $meta_value = maybe_unserialize( $activity->meta_value );
+                    $meta_value = self::unserialize_without_objects( $activity->meta_value );
                     $original_key = str_replace( '_details', '', $activity->meta_key );
                     $original = get_post_meta( $activity->object_id, $original_key, true );
                     if ( !is_string( $original ) ){
@@ -1254,8 +1254,20 @@ class Disciple_Tools_Posts
         }
         $fields_to_search = [];
         if ( isset( $query['fields_to_search'] ) ){
-            $fields_to_search = $query['fields_to_search'];
+            $fields_to_search = (array) $query['fields_to_search'];
             unset( $query ['fields_to_search'] );
+        }
+        if ( $check_permissions ){
+            // Whether a record matches would reveal the value of a field that isn't shown.
+            $is_searchable = function ( $field ) use ( $post_fields, $post_type ){
+                return is_string( $field ) && isset( $post_fields[$field]['type'] ) && $post_fields[$field]['type'] !== 'hash' && !DT_Magic_URL::is_link_key_field( $post_type, $field );
+            };
+            $fields_to_search = array_values( array_filter( $fields_to_search, function ( $field ) use ( $is_searchable ){
+                return in_array( $field, [ 'name', 'comms', 'comment', 'all' ], true ) || $is_searchable( $field );
+            } ) );
+            if ( isset( $post_fields[$sort] ) && !$is_searchable( $sort ) ){
+                $sort = '';
+            }
         }
         if ( isset( $query['combine'] ) ){
             unset( $query['combine'] ); //remove deprecated combine
@@ -1323,6 +1335,7 @@ class Disciple_Tools_Posts
                     ) OR p.ID IN ( SELECT post_id
                     FROM $wpdb->postmeta
                     WHERE meta_value LIKE '%" . esc_sql( $search ) . "%'
+                    AND " . DT_Magic_URL::get_not_link_key_sql( 'meta_key' ) . "
                     ) OR p.ID IN ( SELECT post_id
                     FROM $wpdb->dt_post_user_meta
                     WHERE user_id = $user_id
@@ -1614,6 +1627,9 @@ class Disciple_Tools_Posts
         }
         global $wpdb;
         $fields = DT_Posts::get_post_field_settings( $post_type );
+        if ( !isset( $fields[$field]['type'] ) || !in_array( $fields[$field]['type'], [ 'tags', 'multi_select' ], true ) ){
+            return new WP_Error( __FUNCTION__, 'Not a tags or multi-select field of: ' . $post_type, [ 'status' => 400 ] );
+        }
         if ( isset( $fields[$field]['private'] ) && $fields[$field]['private'] === true ){
             $options = $wpdb->get_col( $wpdb->prepare("
                 SELECT DISTINCT pm.meta_value
@@ -1622,10 +1638,11 @@ class Disciple_Tools_Posts
                 WHERE pm.meta_key = %s
                 AND pm.meta_value LIKE %s
                 AND $wpdb->posts.post_status = 'publish'
+                AND $wpdb->posts.post_type = %s
                 AND pm.user_id = %s
                 ORDER BY pm.meta_value ASC
                 LIMIT %d
-            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', esc_sql( get_current_user_id() ), esc_sql( $limit ) ) );
+            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', $post_type, esc_sql( get_current_user_id() ), esc_sql( $limit ) ) );
         } else {
             $options = $wpdb->get_col( $wpdb->prepare("
                 SELECT DISTINCT $wpdb->postmeta.meta_value FROM $wpdb->postmeta
@@ -1633,9 +1650,10 @@ class Disciple_Tools_Posts
                 WHERE $wpdb->postmeta.meta_key = %s
                 AND $wpdb->postmeta.meta_value LIKE %s
                 AND $wpdb->posts.post_status = 'publish'
+                AND $wpdb->posts.post_type = %s
                 ORDER BY $wpdb->postmeta.meta_value ASC
                 LIMIT %d
-            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', esc_sql( $limit ) ) );
+            ;", esc_sql( $field ), '%' . esc_sql( $search ) . '%', $post_type, esc_sql( $limit ) ) );
         }
 
         return $options;
@@ -1758,6 +1776,9 @@ class Disciple_Tools_Posts
         if ( $check_permissions && !self::can_delete( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
         }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
+        }
 
         global $wpdb;
 
@@ -1766,6 +1787,7 @@ class Disciple_Tools_Posts
         self::purge_post_storage_objects( $post_type, $post_id );
 
         $post_title = $wpdb->get_var( $wpdb->prepare( "SELECT post_title FROM $wpdb->posts WHERE ID = %d AND post_type = %s", $post_id, $post_type ) );
+        $wp_post = get_post( $post_id );
 
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_notifications WHERE post_id = %s", $post_id ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_share WHERE post_id = %s", $post_id ) );
@@ -1775,6 +1797,10 @@ class Disciple_Tools_Posts
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_activity_log WHERE object_id = %s", $post_id ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_post_user_meta WHERE post_id = %s", $post_id ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_location_grid_meta WHERE post_id = %s AND post_type = %s", $post_id, $post_type ) );
+
+        if ( $wp_post ) {
+            clean_post_cache( $wp_post );
+        }
 
         dt_activity_insert( [
             'action' => 'record_deleted',
@@ -2117,6 +2143,21 @@ class Disciple_Tools_Posts
         return true;
     }
 
+    /**
+     * Whether a meta key holds a value of this channel, and not its details or a value of a channel with a longer name.
+     */
+    private static function is_channel_meta_key( $key, string $channel_key, array $field_settings ): bool {
+        if ( !is_string( $key ) || strpos( $key, $channel_key . '_' ) !== 0 || substr( $key, -8 ) === '_details' ){
+            return false;
+        }
+        foreach ( array_keys( $field_settings ) as $field_key ){
+            if ( strlen( $field_key ) > strlen( $channel_key ) && ( $key === (string) $field_key || strpos( $key, $field_key . '_' ) === 0 ) ){
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static function update_post_contact_methods( array $post_settings, int $post_id, array $fields, ?array $existing_contact = null ){
         // update contact details (phone, facebook, etc)
         foreach ( $post_settings['fields'] as $field_key => $field_settings ) {
@@ -2129,6 +2170,11 @@ class Disciple_Tools_Posts
                 $values = $fields[$details_key]['values'];
             } else if ( isset( $fields[$details_key] ) && is_array( $fields[$details_key] ) ) {
                 $values = $fields[$details_key];
+            }
+            foreach ( $values as $field ){
+                if ( isset( $field['key'] ) && !self::is_channel_meta_key( $field['key'], $details_key, $post_settings['fields'] ) ){
+                    return new WP_Error( __FUNCTION__, 'Invalid key on: ' . $details_key, [ 'status' => 400 ] );
+                }
             }
             //forces values to the giving array
             if ( $existing_contact && isset( $fields[$details_key] ) &&
@@ -2262,7 +2308,7 @@ class Disciple_Tools_Posts
                                     }
                                     $update['meta_value'] = serialize( $existing_field['value'] );
                                 } else {
-                                    $update['meta_value'] = $value['value'];
+                                    $update['meta_value'] = maybe_serialize( $value['value'] );
                                 }
                                 if ( isset( $value['date'] ) ){
                                     $update['date'] = $value['date'];
@@ -2291,7 +2337,7 @@ class Disciple_Tools_Posts
                                     'user_id' => $current_user_id,
                                     'post_id' => $post_id,
                                     'meta_key' => $field_key,
-                                    'meta_value' => is_array( $value['value'] ) ? serialize( $value['value'] ) : $value['value'],
+                                    'meta_value' => is_array( $value['value'] ) ? serialize( $value['value'] ) : maybe_serialize( $value['value'] ),
                                     'date' => $date,
                                     'category' => $value['category'] ?? null
                                 ]
@@ -2382,8 +2428,25 @@ class Disciple_Tools_Posts
                 return new WP_Error( __FUNCTION__, 'missing values field on: ' . $field_key, [ 'status' => 400 ] );
             }
 
-            // Handle force_values: true - delete all existing links for this field
-            if ( isset( $field['force_values'] ) && $field['force_values'] === true ) {
+            // Handle force_values: true - delete existing links for this field, except those sent back with their meta_id
+            $is_forced = isset( $field['force_values'] ) && $field['force_values'] === true;
+            if ( $is_forced ) {
+                $kept_ids = [];
+                foreach ( $field['values'] as $value ) {
+                    if ( empty( $value['delete'] ) && ( !isset( $value['value'] ) || ( empty( $value['meta_id'] ) && !isset( $value['type'] ) ) ) ) {
+                        return new WP_Error( __FUNCTION__, 'Value or type missing on field: ' . $field_key, [ 'status' => 400 ] );
+                    }
+                    if ( !empty( $value['meta_id'] ) && empty( $value['delete'] ) ) {
+                        $kept_ids[] = (int) $value['meta_id'];
+                    }
+                }
+                foreach ( $kept_ids as $kept_id ) {
+                    if ( !self::link_meta_id_belongs_to_field( $kept_id, $post_id, $field_key, !empty( $field_settings[ $field_key ]['private'] ) ) ) {
+                        return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
+                    }
+                }
+                $kept_ids_sql = dt_array_to_sql( $kept_ids ?: [ -1 ], true );
+
                 // Get all link types for this field
                 $link_types = isset( $field_settings[ $field_key ]['default'] ) ? array_keys( $field_settings[ $field_key ]['default'] ) : [];
 
@@ -2411,6 +2474,7 @@ class Disciple_Tools_Posts
                             WHERE post_id = %d
                             AND user_id = %d
                             AND meta_key IN ( $meta_keys_sql )
+                            AND id NOT IN ( $kept_ids_sql )
                         ", $post_id, $current_user_id ) );
                         // phpcs:enable
 
@@ -2426,6 +2490,7 @@ class Disciple_Tools_Posts
                             DELETE FROM $wpdb->postmeta
                             WHERE post_id = %d
                             AND meta_key IN ( $meta_keys_sql )
+                            AND meta_id NOT IN ( $kept_ids_sql )
                         ", $post_id ) );
                         // phpcs:enable
 
@@ -2443,7 +2508,10 @@ class Disciple_Tools_Posts
             }
 
             foreach ( $field['values'] as $value ) {
-                if ( isset( $value['delete'] ) && $value['delete'] === true ) {
+                if ( !empty( $value['delete'] ) ) {
+                    if ( $is_forced ) {
+                        continue;
+                    }
                     if ( isset( $field_settings[ $field_key ] ) && isset( $field_settings[$field_key]['private'] ) && $field_settings[$field_key]['private'] ) {
                         if ( !$current_user_id ){
                             return new WP_Error( __FUNCTION__, 'Cannot update post_user_meta fields for no user.', [ 'status' => 400 ] );
@@ -2452,11 +2520,20 @@ class Disciple_Tools_Posts
                         //delete user meta
                         $delete = $wpdb->query( $wpdb->prepare( "
                         DELETE FROM $wpdb->dt_post_user_meta
-                        WHERE id = %s", $value['meta_id'] ) );
-                        if ( !$delete ){
+                        WHERE id = %s
+                        AND post_id = %d
+                        AND user_id = %d
+                        AND meta_key LIKE %s", $value['meta_id'], $post_id, $current_user_id, $wpdb->esc_like( 'link_field_' . $field_key . '_' ) . '%' ) );
+                        if ( $delete === false ){
                             return new WP_Error( __FUNCTION__, 'Something wrong deleting post user meta on field: ' . $field_key, [ 'status' => 500 ] );
                         }
                     } else {
+                        if ( !get_metadata_by_mid( 'post', $value['meta_id'] ) ) {
+                            continue;
+                        }
+                        if ( !self::link_meta_id_belongs_to_field( $value['meta_id'], $post_id, $field_key ) ) {
+                            return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
+                        }
                         delete_metadata_by_mid( 'post', $value['meta_id'] );
                     }
                 } else {
@@ -2467,12 +2544,18 @@ class Disciple_Tools_Posts
                                 if ( !$current_user_id ){
                                     return new WP_Error( __FUNCTION__, 'Cannot update post_user_meta fields for no user.', [ 'status' => 400 ] );
                                 }
+                                if ( !self::link_meta_id_belongs_to_field( $value['meta_id'], $post_id, $field_key, true ) ) {
+                                    return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
+                                }
                                 $update = [];
-                                $update = $wpdb->update( $wpdb->dt_post_user_meta, [ 'meta_value' => $value['value'] ], [ 'id' => $value['meta_id'] ] );
-                                if ( !$update ) {
+                                $update = $wpdb->update( $wpdb->dt_post_user_meta, [ 'meta_value' => $value['value'] ], [ 'id' => $value['meta_id'], 'post_id' => $post_id, 'user_id' => $current_user_id ] );
+                                if ( $update === false ) {
                                     return new WP_Error( __FUNCTION__, 'Something wrong on field: ' . $field_key, [ 'status' => 500 ] );
                                 }
                             } else {
+                                if ( !self::link_meta_id_belongs_to_field( $value['meta_id'], $post_id, $field_key ) ) {
+                                    return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
+                                }
                                 update_metadata_by_mid( 'post', $value['meta_id'], $value['value'] );
                             }
                         } else {
@@ -2508,6 +2591,94 @@ class Disciple_Tools_Posts
     }
 
     /**
+     * Read a stored value that users can influence, without ever creating objects from it. Objects become ''.
+     */
+    public static function unserialize_without_objects( $value ) {
+        if ( !is_serialized( $value ) ) {
+            return $value;
+        }
+        $value = @unserialize( trim( $value ), [ 'allowed_classes' => false ] );
+        return self::remove_objects( $value );
+    }
+
+    /**
+     * Replace objects at any level by ''. The depth limit ends arrays that contain themselves.
+     */
+    private static function remove_objects( $value, int $depth = 0 ) {
+        if ( is_object( $value ) || $depth > 20 ) {
+            return '';
+        }
+        if ( !is_array( $value ) ) {
+            return $value;
+        }
+        return array_map( function ( $item ) use ( $depth ) {
+            return self::remove_objects( $item, $depth + 1 );
+        }, $value );
+    }
+
+    /**
+     * From a list of record IDs, the private contacts (personal and placeholder) the current user can't view.
+     *
+     * @param array $ids
+     * @return int[]
+     */
+    public static function get_hidden_private_contact_ids( array $ids ): array {
+        global $wpdb;
+        $ids = array_unique( array_filter( array_map( 'intval', $ids ) ) );
+        if ( empty( $ids ) ) {
+            return [];
+        }
+        $ids_sql = dt_array_to_sql( $ids, true );
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $private_ids = array_map( 'intval', $wpdb->get_col( "
+            SELECT pm.post_id
+            FROM $wpdb->postmeta pm
+            INNER JOIN $wpdb->posts p ON ( p.ID = pm.post_id AND p.post_type = 'contacts' )
+            WHERE pm.meta_key = 'type'
+            AND pm.meta_value IN ( 'personal', 'placeholder' )
+            AND pm.post_id IN ( $ids_sql )
+        " ) );
+        // phpcs:enable
+        return array_values( array_diff( $private_ids, self::get_viewable_ids( 'contacts', $private_ids ) ) );
+    }
+
+    /**
+     * From a list of record IDs of one type, those the current user can view. The same rules as can_view(), with a few
+     * queries for the whole list instead of some for every record.
+     *
+     * @param string $post_type
+     * @param array $ids
+     * @return int[]
+     */
+    public static function get_viewable_ids( string $post_type, array $ids ): array {
+        global $wpdb;
+        $ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+        $viewable_ids = [];
+        foreach ( array_chunk( $ids, 1000 ) as $chunk ) {
+            _prime_post_caches( $chunk, false );
+            $chunk = array_filter( $chunk, function ( $id ) use ( $post_type ) {
+                return get_post_type( $id ) === $post_type;
+            } );
+            if ( empty( $chunk ) || self::can_view_all( $post_type ) ) {
+                $viewable_ids = array_merge( $viewable_ids, $chunk );
+                continue;
+            }
+            $chunk_sql = dt_array_to_sql( $chunk, true );
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $shared_ids = array_flip( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "
+                SELECT post_id FROM $wpdb->dt_share WHERE user_id = %d AND post_id IN ( $chunk_sql )
+            ", get_current_user_id() ) ) ) );
+            // phpcs:enable
+            foreach ( $chunk as $id ) {
+                if ( isset( $shared_ids[$id] ) || apply_filters( 'dt_can_view_permission', false, $id, $post_type ) ) {
+                    $viewable_ids[] = $id;
+                }
+            }
+        }
+        return $viewable_ids;
+    }
+
+    /**
      * Helper function to create the meta key for a link field
      *
      * @param string $field_key
@@ -2517,6 +2688,18 @@ class Disciple_Tools_Posts
      */
     public static function create_link_metakey( string $field_key, string $link_type ) {
         return 'link_field_' . $field_key . '_' . $link_type;
+    }
+
+    private static function link_meta_id_belongs_to_field( $meta_id, int $post_id, string $field_key, bool $is_private = false ): bool {
+        if ( $is_private ) {
+            global $wpdb;
+            return (bool) $wpdb->get_var( $wpdb->prepare( "
+                SELECT id FROM $wpdb->dt_post_user_meta
+                WHERE id = %d AND post_id = %d AND user_id = %d AND meta_key LIKE %s
+            ", $meta_id, $post_id, get_current_user_id(), $wpdb->esc_like( 'link_field_' . $field_key . '_' ) . '%' ) );
+        }
+        $meta = get_metadata_by_mid( 'post', $meta_id );
+        return !empty( $meta ) && (int) $meta->post_id === $post_id && strpos( $meta->meta_key, 'link_field_' . $field_key . '_' ) === 0;
     }
 
     /**
@@ -2716,7 +2899,7 @@ class Disciple_Tools_Posts
      * Whether the current user may add a connection to a record: one they can view, or one the connection typeahead
      * (get_viewable_compact) offers them, i.e. any record of a type they can list_all, and contacts of users they can list.
      */
-    private static function can_connect_to( string $post_type, int $post_id ): bool {
+    protected static function can_connect_to( string $post_type, int $post_id ): bool {
         if ( self::can_view( $post_type, $post_id ) ){
             return true;
         }
@@ -3119,7 +3302,7 @@ class Disciple_Tools_Posts
                 if ( $field_settings[$field_key]['type'] === 'task' ) {
                     $fields[$field_key][] = [
                         'id' => $m['id'],
-                        'value' => maybe_unserialize( $m['meta_value'] ),
+                        'value' => self::unserialize_without_objects( $m['meta_value'] ),
                         'date' => $m['date'],
                         'category' => $m['category']
                     ];
@@ -3189,7 +3372,7 @@ class Disciple_Tools_Posts
                         }
                         $fields[$field_key] = $m['meta_value'];
                     } else {
-                        $fields[$field_key] = maybe_unserialize( $m['meta_value'] );
+                        $fields[$field_key] = self::unserialize_without_objects( $m['meta_value'] );
                     }
                 }
             }

@@ -48,7 +48,7 @@ class DT_Contacts_Utils {
             // delete extra
             $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->postmeta WHERE post_id = %d", $id ) );
             $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_notifications WHERE post_id = %d", $id ) );
-            $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_location_grid_meta WHERE post_id = %d", $id ) );
+            $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_location_grid_meta WHERE post_id = %d AND post_type != 'users'", $id ) );
             $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_activity_log WHERE object_id = %d", $id ) );
             $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->comments WHERE comment_post_id = %d", $id ) );
             $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->p2p WHERE p2p_to = %d AND p2p_type = 'contacts_to_subassigned'", $id ) );

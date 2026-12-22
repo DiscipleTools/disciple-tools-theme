@@ -237,7 +237,7 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
             // challenge ip address
             $keys = self::get_site_keys();
             if ( ! empty( $keys[$decrypted_key]['approved_ip_address'] ) ) {
-                $valid_ip_address = self::verify_ip_address();
+                $valid_ip_address = self::verify_ip_address( $decrypted_key );
                 if ( ! $valid_ip_address ) {
                     dt_write_log( __METHOD__ . ': Failed approved ip address challenge' );
                     return false;
@@ -299,7 +299,7 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
          *
          * @return bool
          */
-        public static function verify_ip_address() {
+        public static function verify_ip_address( $site_key = '' ) {
             $requester_ip_address = self::get_real_ip_address();
 
             if ( empty( $requester_ip_address ) ) {
@@ -307,11 +307,9 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
                 return false;
             }
 
-            $keys = self::get_site_keys();
-            foreach ( $keys as $array ) {
-                if ( $requester_ip_address === $array['approved_ip_address'] ) {
-                    return true;
-                }
+            $approved_ip_address = self::get_site_keys()[ $site_key ]['approved_ip_address'] ?? '';
+            if ( $requester_ip_address === $approved_ip_address ) {
+                return true;
             }
 
             dt_write_log( __METHOD__ . ': Failed to find matching ip address' );
@@ -1334,13 +1332,15 @@ if ( ! class_exists( 'Site_Link_System' ) ) {
                     $error_message = $result->get_error_message() ?? '';
                     $https_failed = strpos( $error_message, 'SSL' ) > -1 || strpos( $error_message, 'HTTPS' ) > -1 || strpos( $error_message, 'certificate verification failed' ) > -1;
 
-                    // If first request fails, attempt without HTTPS in case of local SSL issues
-                    $result = wp_remote_post( 'http://' . $url . '/wp-json/dt-public/v1/sites/site_link_check', $args );
+                    // On debug sites, attempt without HTTPS in case of local SSL issues. The retry sends the transfer token in cleartext.
+                    if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+                        $result = wp_remote_post( 'http://' . $url . '/wp-json/dt-public/v1/sites/site_link_check', $args );
+                    }
 
                     if ( is_wp_error( $result ) ) {
-                        // Second request failed too. Return appropriate error
+                        // Return appropriate error
                         $error_message = $result->get_error_message() ?? '';
-                        if ( strpos( $error_message, 'not resolve' ) > -1 || strpos( $error_message, 'timed out' ) > -1 ) {
+                        if ( preg_match( '/not resolve|timed out|failed to connect|connection refused/i', $error_message ) ) {
                             return new WP_Error( 'site_check_error', $not_found, [ 'status' => 400 ] );
                         } else if ( strpos( $error_message, 'SSL' ) > -1 || strpos( $error_message, 'HTTPS' ) > -1 || strpos( $error_message, 'certificate verification failed' ) > -1 ) {
                             return new WP_Error( 'site_check_error', $no_ssl, [ 'status' => 400 ] );

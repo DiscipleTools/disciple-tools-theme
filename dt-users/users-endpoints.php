@@ -155,6 +155,9 @@ class Disciple_Tools_Users_Endpoints
         $params = $request->get_params();
         $user_id = get_current_user_id();
         if ( isset( $params['preference_key'] ) && $user_id ) {
+            if ( !Disciple_Tools_Users::is_preference_key( $params['preference_key'] ) ) {
+                return new WP_Error( 'preference_error', 'Unknown preference', [ 'status' => 400 ] );
+            }
             $result = Disciple_Tools_Users::switch_preference( $user_id, $params['preference_key'], $params['type'] ?? null );
             if ( $result['status'] ) {
                 return $result['response'];
@@ -171,8 +174,11 @@ class Disciple_Tools_Users_Endpoints
         $user_id = !empty( $params['user_id'] ) ? $params['user_id'] : get_current_user_id();
 
         // Ensure identified user has sufficient permissions to app switch.
-        if ( current_user_can( 'manage_dt' ) || ( intval( $user_id ) === get_current_user_id() ) ) {
+        if ( ( current_user_can( 'manage_dt' ) && is_user_member_of_blog( (int) $user_id ) ) || ( intval( $user_id ) === get_current_user_id() ) ) {
             if ( !empty( $params['app_key'] ) && $user_id ) {
+                if ( !Disciple_Tools_Users::is_user_app_key( $params['app_key'] ) ) {
+                    return new WP_Error( __METHOD__, 'Unknown app', [ 'status' => 400 ] );
+                }
                 $result = Disciple_Tools_Users::app_switch( $user_id, $params['app_key'] );
                 if ( $result['status'] ) {
                     return $result['response'];
@@ -367,14 +373,15 @@ class Disciple_Tools_Users_Endpoints
             if ( isset( $params['user_id'] ) && !empty( $params['user_id'] ) ){
                 $user_id = (int) sanitize_text_field( wp_unslash( $params['user_id'] ) );
             }
-            if ( !Disciple_Tools_Users::can_update( $user_id ) ){
+            // Locations are stored per site, so those of users who left the site can be removed too.
+            if ( !Disciple_Tools_Users::can_update( $user_id ) && !current_user_can( 'list_users' ) ){
                 return new WP_Error( __METHOD__, 'No permission to edit this user', [ 'status' => 400 ] );
             }
 
             $new_location_grid_meta = [];
             foreach ( $params['user_location']['location_grid_meta'] as $grid_meta ) {
                 if ( isset( $grid_meta['grid_meta_id'] ) ) {
-                    $new_location_grid_meta[] = Disciple_Tools_Users::delete_user_location_meta( $params['user_location']['location_grid_meta'][0]['grid_meta_id'], $user_id );
+                    $new_location_grid_meta[] = Disciple_Tools_Users::delete_user_location_meta( $grid_meta['grid_meta_id'], $user_id );
                 }
             }
 

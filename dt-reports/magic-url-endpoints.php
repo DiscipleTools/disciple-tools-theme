@@ -130,6 +130,27 @@ class Disciple_Tools_Magic_Endpoints
                 continue;
             }
 
+            if ( $params['post_type'] === 'contacts' && !DT_Magic_URL::can_see_link_keys( (int) $post_id ) ) {
+                $errors[$post_id] = 'no permission';
+                continue;
+            }
+
+            // Keys to user apps belong to the user and only exist once the app is switched on.
+            $user_app_key = '';
+            if ( $type[$params['type']]['post_type'] === 'user' ) {
+                $app_user_id = $params['post_type'] === 'contacts' ? (int) ( $post_record['corresponds_to_user'] ?? 0 ) : 0;
+                $user_app_key = $app_user_id ? get_user_option( $meta_key, $app_user_id ) : '';
+                if ( empty( $user_app_key ) ) {
+                    $errors[$post_id] = 'app not enabled for this user';
+                    continue;
+                }
+            }
+
+            if ( Disciple_Tools_Users::is_contact_app_switched_off( (int) $post_id, $meta_key ) ) {
+                $errors[$post_id] = 'app not enabled for this user';
+                continue;
+            }
+
             // check if email exists to send to
             $emails = [];
             if ( isset( $params['email'] ) && ! empty( $params['email'] ) ){
@@ -154,7 +175,10 @@ class Disciple_Tools_Magic_Endpoints
             }
 
             // check if magic key exists, or needs created
-            if ( ! isset( $post_record[$meta_key] ) ) {
+            if ( !empty( $user_app_key ) ) {
+                $link = DT_Magic_URL::get_link_url( $params['root'], $params['type'], $user_app_key );
+            }
+            else if ( ! isset( $post_record[$meta_key] ) ) {
                 $key = dt_create_unique_key();
                 update_post_meta( $post_id, $meta_key, $key );
                 $link = DT_Magic_URL::get_link_url( $params['root'], $params['type'], $key );
@@ -210,8 +234,8 @@ class Disciple_Tools_Magic_Endpoints
         }
 
         return [
-            'total_unsent' => ( ! empty( $success ) ) ? count( $errors ) : 0,
-            'total_sent' => ( ! empty( $success ) ) ? count( $success ) : 0,
+            'total_unsent' => count( $errors ),
+            'total_sent' => count( $success ),
             'errors' => $errors,
             'success' => $success
         ];
