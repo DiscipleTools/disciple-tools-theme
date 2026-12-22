@@ -90,7 +90,7 @@ class DT_User_Hooks_And_Configuration {
         }
         if ( isset( $_POST['corresponds_to_contact_id'] ) && !empty( $_POST['corresponds_to_contact_id'] ) ) {
             $corresponds_to_contact = sanitize_text_field( wp_unslash( $_POST['corresponds_to_contact_id'] ) );
-            if ( DT_Posts::can_update( 'contacts', (int) $corresponds_to_contact ) ){
+            if ( Disciple_Tools_Users::can_link_contact_to_new_user( (int) $corresponds_to_contact ) ){
                 update_post_meta( $corresponds_to_contact, 'corresponds_to_user_name', $user_name );
             }
         }
