@@ -32,6 +32,7 @@ class DT_User_Hooks_And_Configuration {
         add_filter( 'user_row_actions', [ $this, 'dt_edit_user_row_actions' ], 10, 2 );
         add_filter( 'manage_users_columns', [ $this, 'new_modify_user_table' ] );
         add_filter( 'manage_users_custom_column', [ $this, 'new_modify_user_table_row' ], 10, 3 );
+        add_filter( 'views_users', [ $this, 'add_roles_documentation_link' ] );
 
         add_action( 'remove_user_from_blog', [ $this,'dt_delete_user_from_blog' ], 10, 3 );
         add_action( 'wpmu_delete_user', [ $this, 'dt_multisite_delete_user_contact_meta' ], 10, 1 );
@@ -45,6 +46,11 @@ class DT_User_Hooks_And_Configuration {
         //permissions when editing user roles
         add_filter( 'editable_roles', [ $this, 'editable_roles' ] );
         add_action( 'remove_user_role', [ $this, 'remove_user_role' ], 10, 2 );
+    }
+
+    public function add_roles_documentation_link( $views ) {
+        $views['dt_roles_documentation'] = '<a href="https://disciple.tools/docs/roles-introduction/" target="_blank" rel="noopener">' . esc_html__( 'Roles Documentation', 'disciple_tools' ) . '</a>';
+        return $views;
     }
 
     /** Remove admin roles from editable roles if user is not an admin. */
