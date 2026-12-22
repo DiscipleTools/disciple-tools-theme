@@ -2138,6 +2138,21 @@ class Disciple_Tools_Posts
         return true;
     }
 
+    /**
+     * Whether a meta key holds a value of this channel, and not its details or a value of a channel with a longer name.
+     */
+    private static function is_channel_meta_key( $key, string $channel_key, array $field_settings ): bool {
+        if ( !is_string( $key ) || strpos( $key, $channel_key . '_' ) !== 0 || substr( $key, -8 ) === '_details' ){
+            return false;
+        }
+        foreach ( array_keys( $field_settings ) as $field_key ){
+            if ( strlen( $field_key ) > strlen( $channel_key ) && ( $key === (string) $field_key || strpos( $key, $field_key . '_' ) === 0 ) ){
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static function update_post_contact_methods( array $post_settings, int $post_id, array $fields, ?array $existing_contact = null ){
         // update contact details (phone, facebook, etc)
         foreach ( $post_settings['fields'] as $field_key => $field_settings ) {
@@ -2150,6 +2165,11 @@ class Disciple_Tools_Posts
                 $values = $fields[$details_key]['values'];
             } else if ( isset( $fields[$details_key] ) && is_array( $fields[$details_key] ) ) {
                 $values = $fields[$details_key];
+            }
+            foreach ( $values as $field ){
+                if ( isset( $field['key'] ) && !self::is_channel_meta_key( $field['key'], $details_key, $post_settings['fields'] ) ){
+                    return new WP_Error( __FUNCTION__, 'Invalid key on: ' . $details_key, [ 'status' => 400 ] );
+                }
             }
             //forces values to the giving array
             if ( $existing_contact && isset( $fields[$details_key] ) &&
@@ -2179,9 +2199,6 @@ class Disciple_Tools_Posts
                 return $value['value'];
             }, $existing_contact[$details_key] ?? [] );
             foreach ( $values as $field ){
-                if ( isset( $field['key'] ) && strpos( $field['key'], $details_key . '_' ) !== 0 ){
-                    return new WP_Error( __FUNCTION__, 'Invalid key on: ' . $details_key, [ 'status' => 400 ] );
-                }
                 if ( isset( $field['delete'] ) && $field['delete'] == true ){
                     if ( !isset( $field['key'] ) ){
                         return new WP_Error( __FUNCTION__, 'missing key on: ' . $details_key, [ 'status' => 400 ] );
