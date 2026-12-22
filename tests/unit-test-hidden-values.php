@@ -87,7 +87,7 @@ class Hidden_Values_Test extends WP_UnitTestCase {
      */
     public function test_file_keys_of_other_records_are_refused( $value ) {
         $contact_id = $this->contact( $this->owner );
-        update_post_meta( $contact_id, 'test_files', [ [ 'key' => 'own.png', 'name' => 'own' ] ] );
+        update_post_meta( $contact_id, 'test_files', [ [ 'key' => 'own.png', 'name' => 'own' ], [ 'name' => 'no key' ] ] );
         $this->assertWPError( DT_Posts::update_post( 'contacts', $contact_id, [ 'test_files' => $value ], true ) );
         $this->assertSame( 'own.png', get_post_meta( $contact_id, 'test_files', true )[0]['key'] );
     }
@@ -99,6 +99,10 @@ class Hidden_Values_Test extends WP_UnitTestCase {
             'file with key' => [ [ 'a' => [ 'key' => 'other.png' ] ] ],
             'thumbnail' => [ [ [ 'key' => 'own.png', 'thumbnail_key' => 'other.png' ] ] ],
             'values' => [ [ 'values' => [ [ 'value' => 'other.png' ] ] ] ],
+            'beside empty values' => [ [ 'values' => [], 'a' => 'other.png' ] ],
+            'beside own values' => [ [ 'values' => [ [ 'value' => 'own.png' ] ], 'a' => 'other.png' ] ],
+            'force_values' => [ [ 'force_values' => 'other.png' ] ],
+            'nested list' => [ [ [ [ 'key' => 'other.png' ] ] ] ],
             'nested key' => [ [ [ 'key' => [ 'other.png' ] ] ] ],
             'text' => [ 'other.png' ],
         ];

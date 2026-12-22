@@ -90,7 +90,7 @@ class DT_Posts extends Disciple_Tools_Posts {
         // Files are added by the upload endpoint. A key from elsewhere would give access to another record's file.
         foreach ( $fields as $field_key => $value ){
             if ( in_array( $field_settings[$field_key]['type'] ?? '', [ 'file_upload', 'image' ], true ) ){
-                $stored_keys = $post_id ? self::get_storage_keys( get_post_meta( $post_id, $field_key, true ) ) : [];
+                $stored_keys = $post_id ? array_filter( self::get_storage_keys( get_post_meta( $post_id, $field_key, true ) ) ) : [];
                 if ( !empty( array_diff( self::get_storage_keys( $value ), $stored_keys ) ) ){
                     return new WP_Error( __FUNCTION__, "Files can only be added to $field_key by uploading them", [ 'status' => 403 ] );
                 }
@@ -101,23 +101,18 @@ class DT_Posts extends Disciple_Tools_Posts {
 
     /**
      * All storage keys in the value of a file or image field: a key, or a list of keys and of files with their keys.
-     * Any text in the list counts as a key, whatever its index, because that is how the list is read.
+     * Every entry counts, whatever its index, because the value is stored as sent. An entry whose key can't be read gives ''.
      */
     private static function get_storage_keys( $value ): array {
         if ( !is_array( $value ) ){
             return is_scalar( $value ) && !in_array( $value, [ '', false ], true ) ? [ (string) $value ] : [];
         }
         $keys = [];
-        foreach ( isset( $value['values'] ) && is_array( $value['values'] ) ? $value['values'] : $value as $name => $file ){
-            if ( $name === 'force_values' ){
-                continue;
-            }
-            foreach ( is_array( $file ) ? array_intersect_key( $file, array_flip( [ 'key', 'thumbnail_key', 'large_thumbnail_key', 'value' ] ) ) : [ $file ] as $key ){
-                if ( is_array( $key ) ){
-                    $key = 'invalid';
-                }
+        foreach ( $value as $file ){
+            $file_keys = is_array( $file ) ? array_intersect_key( $file, array_flip( [ 'key', 'thumbnail_key', 'large_thumbnail_key', 'value' ] ) ) : [ $file ];
+            foreach ( $file_keys ?: [ [] ] as $key ){
                 if ( $key !== '' && $key !== null ){
-                    $keys[] = (string) $key;
+                    $keys[] = is_scalar( $key ) ? (string) $key : '';
                 }
             }
         }
