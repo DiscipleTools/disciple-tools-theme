@@ -500,19 +500,35 @@ class DT_Duplicate_Checker_And_Merging {
     }
 
     /**
-     * Submitted links that come from the archived record are added to the primary record as new links.
+     * Submitted links that come from the archived record are added to the primary record as new links,
+     * except those the primary record keeps already.
      */
-    private static function get_merged_links( array $links, array $primary_links ): array {
-        $primary_ids = array_map( 'intval', array_column( $primary_links, 'meta_id' ) );
+    private static function get_merged_links( array $links, array $primary_links, bool $is_forced = false ): array {
+        $primary_links = array_column( $primary_links, null, 'meta_id' );
+        $kept = $is_forced ? [] : $primary_links;
         $merged = [];
+        $added = [];
         foreach ( $links as $link ) {
-            if ( !empty( $link['meta_id'] ) && !in_array( (int) $link['meta_id'], $primary_ids, true ) ) {
-                if ( !empty( $link['delete'] ) ) {
-                    continue;
+            $meta_id = (int) ( $link['meta_id'] ?? 0 );
+            if ( isset( $primary_links[ $meta_id ] ) ) {
+                $merged[] = $link;
+                unset( $kept[ $meta_id ] );
+                if ( empty( $link['delete'] ) ) {
+                    $kept[ $meta_id ] = $link + $primary_links[ $meta_id ];
                 }
+            } elseif ( empty( $link['delete'] ) ) {
                 unset( $link['meta_id'] );
+                $added[] = $link;
+            }
+        }
+        foreach ( $added as $link ) {
+            foreach ( $kept as $kept_link ) {
+                if ( ( $kept_link['value'] ?? '' ) === ( $link['value'] ?? '' ) && ( $kept_link['type'] ?? '' ) === ( $link['type'] ?? '' ) ) {
+                    continue 2;
+                }
             }
             $merged[] = $link;
+            $kept[] = $link;
         }
         return $merged;
     }
@@ -555,7 +571,7 @@ class DT_Duplicate_Checker_And_Merging {
         foreach ( $args as $field_id => $value ) {
             $field_type = $field_settings[ $field_id ]['type'] ?? '';
             if ( $field_type === 'link' && isset( $value['values'] ) ) {
-                $args[ $field_id ]['values'] = self::get_merged_links( $value['values'], $primary_post[ $field_id ] ?? [] );
+                $args[ $field_id ]['values'] = self::get_merged_links( $value['values'], $primary_post[ $field_id ] ?? [], !empty( $value['force_values'] ) );
             }
             if ( in_array( $field_type, [ 'file_upload', 'image' ], true ) ) {
                 unset( $args[ $field_id ] );
@@ -607,7 +623,13 @@ class DT_Duplicate_Checker_And_Merging {
                 if ( $field_type === 'number' && empty( $primary_post[ $key ] ) ) {
                     $update[ $key ] = $fields;
                 }
-                if ( $field_type === 'date' && empty( $primary_post[ $key ] ) ) {
+                if ( $field_type === 'link' ) {
+                    $links = self::get_merged_links( $fields, $primary_post[ $key ] ?? [] );
+                    if ( !empty( $links ) ) {
+                        $update[ $key ]['values'] = $links;
+                    }
+                }
+                if ( in_array( $field_type, [ 'date', 'datetime' ], true ) && empty( $primary_post[ $key ] ) ) {
                     $update[ $key ] = $fields['timestamp'] ?? '';
                 }
                 if ( $field_type === 'array' && empty( $primary_post[ $key ] ) ) {
@@ -734,8 +756,9 @@ class DT_Duplicate_Checker_And_Merging {
 
         //Keep duplicate data override info.
         if ( isset( $field_settings['duplicate_data'] ) ) {
-            $primary_post['duplicate_data']['override'] = array_merge( $primary_post['duplicate_data']['override'] ?? [], $archiving_post['duplicate_data']['override'] ?? [] );
-            $update['duplicate_data']                   = $primary_post['duplicate_data'];
+            $update['duplicate_data'] = [
+                'override' => array_merge( self::get_duplicate_data( $primary_post )['override'] ?? [], self::get_duplicate_data( $archiving_post )['override'] ?? [] )
+            ];
         }
 
         $current_user_id = get_current_user_id();
