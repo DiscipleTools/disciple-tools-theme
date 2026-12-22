@@ -41,6 +41,13 @@
         <h3><?php esc_html_e( 'Comments and Activity', 'disciple_tools' ) ?></h3>
         <p><?php echo esc_html_x( 'This is where you can record notes from meetings and conversations.', 'Optional Documentation', 'disciple_tools' ) ?></p>
         <p><?php echo esc_html_x( 'Type @ and the name of a user to mention them in a comment. This user will then receive a notification.', 'Optional Documentation', 'disciple_tools' ) ?></p>
+        <p><?php echo esc_html_x( 'You can format your comments by typing:', 'Optional Documentation', 'disciple_tools' ) ?></p>
+        <ul>
+            <li><code>**<?php echo esc_html_x( 'bold', 'text formatting', 'disciple_tools' ) ?>**</code> &rarr; <strong><?php echo esc_html_x( 'bold', 'text formatting', 'disciple_tools' ) ?></strong></li>
+            <li><code>*<?php echo esc_html_x( 'italic', 'text formatting', 'disciple_tools' ) ?>*</code> &rarr; <em><?php echo esc_html_x( 'italic', 'text formatting', 'disciple_tools' ) ?></em></li>
+            <li><code>[<?php echo esc_html_x( 'link', 'text formatting', 'disciple_tools' ) ?>](https://example.com)</code> &rarr; <a href="https://example.com" target="_blank" rel="noopener"><?php echo esc_html_x( 'link', 'text formatting', 'disciple_tools' ) ?></a></li>
+            <li><code>- <?php echo esc_html_x( 'list item', 'text formatting', 'disciple_tools' ) ?></code> &rarr; &bull; <?php echo esc_html_x( 'list item', 'text formatting', 'disciple_tools' ) ?></li>
+        </ul>
         <p><?php echo esc_html_x( 'This section also includes the history of activity, such as when the contact or group status became active etc.', 'Optional Documentation', 'disciple_tools' ) ?></p>
         <p><?php echo esc_html_x( "You can filter this section either by 'All', 'Comments', or 'Activity'.", 'Optional Documentation', 'disciple_tools' ) ?></p>
     </div>
