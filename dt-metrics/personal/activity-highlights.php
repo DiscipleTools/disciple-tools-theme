@@ -341,7 +341,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
 
         // phpcs:disable WordPress.DB.PreparedSQL
         $sql = $wpdb->prepare( "
-            SELECT
+            SELECT DISTINCT
                 a1.meta_value as baptism_date, p.ID, p.post_title as contact
             FROM (
                 SELECT
@@ -351,25 +351,19 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 WHERE
                     meta_key = 'baptism_date'
             ) as a1
-            JOIN (
-                SELECT
-                    *
-                FROM
-                    $wpdb->dt_activity_log
-                WHERE
-                    meta_key = 'baptizer_to_baptized'
-            ) as a2
             $postmeta_join_sql
             JOIN
                 $wpdb->posts as p
             ON
                 a1.object_id = p.ID
+            JOIN
+                $wpdb->p2p as p2p
+            ON
+                p2p.p2p_type = 'baptizer_to_baptized' AND p2p.p2p_from = p.ID
             WHERE
                 a1.action = 'field_update'
             AND
-                a1.object_id = a2.meta_value
-            AND
-                a2.object_id = %d
+                p2p.p2p_to = %d
             AND 1=1 "
                             . ( $from ? ' AND a1.meta_value >= %s ' : '' )
                             . ( $to ? ' AND a1.meta_value <= %s ' : '' )
@@ -434,6 +428,8 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 a1.action = 'field_update'
             AND
                 a1.object_id = a2.meta_value
+            AND
+                ( a2.field_type = 'connection to' OR a2.object_note = 'connection to' )
             AND
                 a2.object_id != %d
             AND 1=1 "
