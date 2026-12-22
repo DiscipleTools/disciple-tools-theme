@@ -100,12 +100,12 @@ export class SetupWizardPlugins extends OpenLitElement {
   }
 
   select_all() {
-    let already_all_selected =
-      this.plugins.filter((plugin) => plugin.selected).length ===
-      this.plugins.length;
+    const selectable = this.plugins.filter(
+      (plugin) => plugin.active || this.canTurnOn(plugin),
+    );
+    const already_all_selected = selectable.every((plugin) => plugin.selected);
     this.plugins.forEach((plugin) => {
-      plugin.selected =
-        !already_all_selected && (plugin.active || this.canTurnOn(plugin));
+      plugin.selected = !already_all_selected && selectable.includes(plugin);
     });
     this.requestUpdate();
   }

@@ -236,8 +236,9 @@
                 })
                 .catch((error) => {
                   console.error('Error creating field options:', error);
-                  // Field was created but options failed - still show success
-                  this.handleFieldCreationSuccess(fieldData, fieldKey);
+                  this.showModalError(
+                    `${dtImport.translations.fieldCreationError} ${error.message}`,
+                  );
                 });
             } else {
               this.handleFieldCreationSuccess(fieldData, fieldKey);
@@ -278,7 +279,12 @@
             },
             body: optionData,
           },
-        );
+        ).then((response) => {
+          if (!response.ok) {
+            throw new Error(`Option not created: ${optionLabel}`);
+          }
+          return response;
+        });
 
         promises.push(promise);
       });
