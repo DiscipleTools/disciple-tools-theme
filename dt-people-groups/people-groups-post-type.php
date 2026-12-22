@@ -211,7 +211,8 @@ class Disciple_Tools_People_Groups_Post_Type
         ?>
         <input type="hidden" id="post_id" value="<?php echo esc_attr( $post->ID ) ?>" />
 
-        Search by either country or ROP3 code:<br>
+        Search by either country or ROP3 code:
+        <a href="https://joshuaproject.net/regions" target="_blank" rel="noopener"><?php esc_html_e( 'Need help? Find people groups on Joshua Project', 'disciple_tools' ); ?></a><br>
         <table class="widefat">
             <tr>
                 <td width="33%"><label for="country">Country </label><br>

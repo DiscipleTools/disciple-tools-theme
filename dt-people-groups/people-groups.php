@@ -655,6 +655,7 @@ class Disciple_Tools_People_Groups
                 <td>
                     <button class="button" id="import_all_button" onclick="import_all_people_groups()">Import All Country People Groups</button>
                     <hr><br>
+                    <p><a href="https://joshuaproject.net/regions" target="_blank" rel="noopener"><?php esc_html_e( 'Need help? Find people groups on Joshua Project', 'disciple_tools' ); ?></a></p>
                     <select id="group-search">
                         <?php foreach ( $names as $name ) :
                             echo '<option value="'.esc_attr( $name ).'">'.esc_attr( $name ).'</option>';
