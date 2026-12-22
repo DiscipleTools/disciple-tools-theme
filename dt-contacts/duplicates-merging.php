@@ -728,8 +728,13 @@ class DT_Duplicate_Checker_And_Merging {
             }
         }
 
-        // copy over private fields and tasks
+        // Copy over private fields and tasks. A field that holds one value per user keeps the value of the primary record.
         global $wpdb;
+        $single_value_types = [ 'text', 'textarea', 'date', 'datetime', 'key_select', 'boolean', 'number' ];
+        $single_value_keys_sql = dt_array_to_sql( array_keys( array_filter( $field_settings, function ( $field ) use ( $single_value_types ) {
+            return !empty( $field['private'] ) && in_array( $field['type'], $single_value_types, true );
+        } ) ) ?: [ 'none' ] );
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query( $wpdb->prepare( "
             INSERT INTO $wpdb->dt_post_user_meta (user_id, post_id, meta_key, meta_value, date, category)
             SELECT archived.user_id, %d, archived.meta_key, archived.meta_value, archived.date, archived.category
@@ -740,10 +745,13 @@ class DT_Duplicate_Checker_And_Merging {
             WHERE existing.user_id = archived.user_id
             AND existing.post_id = %d
             AND existing.meta_key = archived.meta_key
-            AND existing.meta_value <=> archived.meta_value
-            AND existing.date <=> archived.date
-            AND existing.category <=> archived.category)
+            AND ( archived.meta_key IN ( $single_value_keys_sql ) OR (
+                existing.meta_value <=> archived.meta_value
+                AND existing.date <=> archived.date
+                AND existing.category <=> archived.category
+            ) ) )
         ", $primary_post_id, $archiving_post_id, $primary_post_id ) );
+        // phpcs:enable
 
         // copy over users the contact is shared with.
         $wpdb->query( $wpdb->prepare( "
