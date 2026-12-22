@@ -3246,7 +3246,7 @@ class Disciple_Tools_Posts
                 if ( $field_settings[$field_key]['type'] === 'task' ) {
                     $fields[$field_key][] = [
                         'id' => $m['id'],
-                        'value' => is_serialized( $m['meta_value'] ) ? unserialize( $m['meta_value'], [ 'allowed_classes' => false ] ) : $m['meta_value'],
+                        'value' => self::unserialize_without_objects( $m['meta_value'] ),
                         'date' => $m['date'],
                         'category' => $m['category']
                     ];
@@ -3316,7 +3316,7 @@ class Disciple_Tools_Posts
                         }
                         $fields[$field_key] = $m['meta_value'];
                     } else {
-                        $fields[$field_key] = is_serialized( $m['meta_value'] ) ? unserialize( $m['meta_value'], [ 'allowed_classes' => false ] ) : $m['meta_value'];
+                        $fields[$field_key] = self::unserialize_without_objects( $m['meta_value'] );
                     }
                 }
             }
