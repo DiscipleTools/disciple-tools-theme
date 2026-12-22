@@ -56,9 +56,11 @@ class DT_Storage_API {
      * Whether this site has no storage connection of its own and uses the one set for the whole network.
      */
     public static function uses_network_connection(): bool {
-        return is_multisite()
-            && self::is_connection_blank( get_option( 'dt_storage_connection', [] ) )
-            && !self::is_connection_blank( get_site_option( 'dt_storage_multisite_connection', [] ) );
+        return self::has_network_connection() && self::is_connection_blank( get_option( 'dt_storage_connection', [] ) );
+    }
+
+    public static function has_network_connection(): bool {
+        return is_multisite() && !self::is_connection_blank( get_site_option( 'dt_storage_multisite_connection', [] ) );
     }
 
     public static function get_settings(): array {

@@ -685,10 +685,7 @@ class Disciple_Tools_Users
                 }
             } else {
                 $contact = get_post( $corresponds_to_contact );
-                // a user who was removed from the site and added again
-                if ( $contact && $contact->post_type === 'contacts' && empty( get_post_meta( $contact->ID, 'corresponds_to_user', true ) ) ){
-                    update_post_meta( $contact->ID, 'corresponds_to_user', $user_id );
-                }
+                self::restore_contact_link( (int) $user_id, (int) $corresponds_to_contact );
                 if ( $contact && $contact->post_title != $user->display_name && $user->display_name != $user->user_login ){
                     DT_Posts::update_post( 'contacts', $corresponds_to_contact, [
                         'title' => $user->display_name
@@ -707,6 +704,15 @@ class Disciple_Tools_Users
             }
         }
         return false;
+    }
+
+    /**
+     * Link the contact to its user again, for a user who was removed from the site and added again.
+     */
+    public static function restore_contact_link( int $user_id, int $contact_id ){
+        if ( get_post_type( $contact_id ) === 'contacts' && empty( get_post_meta( $contact_id, 'corresponds_to_user', true ) ) ){
+            update_post_meta( $contact_id, 'corresponds_to_user', $user_id );
+        }
     }
 
     public static function save_user_roles( $user_id, $roles ){

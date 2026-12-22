@@ -1128,7 +1128,12 @@ class Disciple_Tools_Tab_Custom_Fields extends Disciple_Tools_Abstract_Menu_Base
                 foreach ( array_keys( $post_submission ) as $key ){
                     $is_option_param = in_array( $key, [ 'delete_icon', 'restore_icon', 'delete_option', 'delete_option_label', 'restore_option' ], true );
                     $has_option_key = preg_match( '/^(?:field_option_icon_|field_option_|option_description_|field_color_option_)(.*)$/s', $key, $matches );
-                    $option_key = $is_option_param ? $post_submission[$key] : ( $matches[1] ?? '' );
+                    $option_key = $matches[1] ?? '';
+                    if ( $is_option_param ){
+                        // sanitizing encoded the '<' of keys such as '<19'
+                        $option_key = wp_specialchars_decode( $post_submission[$key] );
+                        $post_submission[$key] = $option_key;
+                    }
                     if ( ( $is_option_param || $has_option_key ) && !Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( $field['default'], $option_key ) ){
                         unset( $post_submission[$key] );
                     }

@@ -200,6 +200,12 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
                 $has_permission = true;
             }
 
+            // Other keys, such as the ones of contact details, would reveal who a value belongs to.
+            if ( in_array( $params['field_type'] ?? '', [ 'key_select', 'multi_select' ], true ) ) {
+                $field_type = is_string( $params['field_key'] ?? null ) ? DT_Posts::get_post_field_settings( $params['post_type'] )[$params['field_key']]['type'] ?? '' : '';
+                $has_permission = $has_permission && in_array( $field_type, [ 'key_select', 'multi_select' ], true );
+            }
+
             if ( $has_permission ) {
 
                 // Determine type of query to be executed, based on incoming slug.

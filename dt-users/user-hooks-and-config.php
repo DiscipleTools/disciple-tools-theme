@@ -186,6 +186,8 @@ class DT_User_Hooks_And_Configuration {
         $corresponds_to_contact = get_user_option( 'corresponds_to_contact', $user_id );
         if ( empty( $corresponds_to_contact ) ){
             Disciple_Tools_Users::create_contact_for_user( $user_id );
+        } else {
+            Disciple_Tools_Users::restore_contact_link( (int) $user_id, (int) $corresponds_to_contact );
         }
         if ( $is_new_user && isset( $_POST['dt_locale'] ) ) {
             $userdata = get_user_by( 'id', $user_id );

@@ -47,7 +47,7 @@ class DT_Storage_API_Admin_Settings {
                 'endpoint' => $post['endpoint'] ?? '',
             ];
             $is_incomplete = empty( $details['access_key'] ) || empty( $details['secret_access_key'] ) || empty( $details['bucket'] );
-            if ( DT_Storage_API::uses_network_connection() && empty( array_filter( $details ) ) ) {
+            if ( DT_Storage_API::has_network_connection() && empty( array_filter( $details ) ) ) {
                 update_option( 'dt_storage_connection', $enabled ? [] : [ 'network_disabled' => true ] );
                 echo '<div class="updated"><p>' . esc_html__( 'Saved.', 'disciple_tools' ) . '</p></div>';
                 return self::get_form_settings();
