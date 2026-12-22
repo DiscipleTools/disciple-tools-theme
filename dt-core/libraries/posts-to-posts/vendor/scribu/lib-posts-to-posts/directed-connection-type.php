@@ -67,7 +67,7 @@ class P2P_Directed_Connection_Type {
 		if ( 'any' == $item )
 			return new P2P_Item_Any;
 
-		if ( is_a( $item, 'P2P_Item_Any' ) )
+		if ( $item instanceof P2P_Item_Any )
 			return $item;
 
 		return $this->recognize( $item, $which );
@@ -281,7 +281,7 @@ class P2P_Directed_Connection_Type {
 		$args['direction'] = $this->direction;
 
 		foreach ( array( 'from', 'to' ) as $key ) {
-			if ( isset( $args[ $key ] ) && is_a( $args[ $key ], 'P2P_Item_Any' ) )
+			if ( isset( $args[ $key ] ) && $args[ $key ] instanceof P2P_Item_Any )
 				$args[ $key ] = 'any';
 		}
 

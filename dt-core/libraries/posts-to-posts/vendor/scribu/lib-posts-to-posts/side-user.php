@@ -93,7 +93,7 @@ class P2P_Side_User extends P2P_Side {
 	}
 
 	protected function recognize( $arg ) {
-		if ( is_a( $arg, 'WP_User' ) )
+		if ( $arg instanceof WP_User )
 			return $arg;
 
 		return get_user_by( 'id', $arg );

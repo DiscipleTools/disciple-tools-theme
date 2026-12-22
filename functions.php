@@ -19,19 +19,19 @@ if ( file_exists( get_template_directory() . '/vendor/autoload.php' ) ) {
 /**
  * Test for minimum required PHP version
  */
-if ( version_compare( phpversion(), '7.4', '<' ) ) {
+if ( version_compare( phpversion(), '8.2', '<' ) ) {
 
-    /* We only support PHP >= 7.0, however, we want to support allowing users
+    /* We only support PHP >= 8.2, however, we want to support allowing users
      * to install this theme even on old versions of PHP, without showing a
      * horrible message, but instead a friendly notice.
      *
      * For this to work, this file must be compatible with old PHP versions.
-     * Feel free to use PHP 7 features in other files, but not in this one.
+     * Feel free to use PHP 8 features in other files, but not in this one.
      */
     add_action( 'admin_notices', function (){
         ?>
         <div class="notice notice-error">
-            <p><?php echo esc_html( 'Disciple.Tools theme requires PHP version 7.4 or greater. Your current version is: ' . phpversion() . ' Please upgrade PHP.' );?></p>
+            <p><?php echo esc_html( 'Disciple.Tools theme requires PHP version 8.2 or greater. Your current version is: ' . phpversion() . ' Please upgrade PHP.' );?></p>
         </div>
         <?php
     } );

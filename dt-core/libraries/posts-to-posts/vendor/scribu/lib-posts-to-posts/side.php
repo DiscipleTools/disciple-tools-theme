@@ -32,7 +32,7 @@ abstract class P2P_Side {
 	function item_recognize( $arg ) {
 		$class = $this->item_type;
 
-		if ( is_a( $arg, 'P2P_Item' ) ) {
+		if ( $arg instanceof P2P_Item ) {
 			if ( !is_a( $arg, $class ) ) {
 				return false;
 			}

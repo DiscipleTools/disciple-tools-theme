@@ -67,8 +67,9 @@ class Branch_Review_Test extends WP_UnitTestCase {
     }
 
     private function private_method( string $class_name, string $method, ...$args ) {
-        $object = ( new ReflectionClass( $class_name ) )->newInstanceWithoutConstructor();
-        return ( new ReflectionMethod( $class_name, $method ) )->invoke( $object, ...$args );
+        $reflection = new ReflectionMethod( $class_name, $method );
+        $object = $reflection->isStatic() ? null : ( new ReflectionClass( $class_name ) )->newInstanceWithoutConstructor();
+        return $reflection->invoke( $object, ...$args );
     }
 
     public function test_downloads_only_from_file_fields() {

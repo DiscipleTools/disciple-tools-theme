@@ -388,7 +388,7 @@ class P2P_Connection_Type {
 	 * @param string $prop_name The name of the property used to store the list of connected items on each post object.
 	 */
 	public function each_connected( $items, $extra_qv = array(), $prop_name = 'connected' ) {
-		if ( is_a( $items, 'WP_Query' ) )
+		if ( $items instanceof WP_Query )
 			$items =& $items->posts;
 
 		if ( empty( $items ) || !is_object( $items[0] ) )

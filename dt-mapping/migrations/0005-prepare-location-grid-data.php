@@ -59,7 +59,6 @@ class DT_Mapping_Module_Migration_0005 extends DT_Mapping_Module_Migration {
         {
             error_log( 'Error :- '.curl_error( $ch_start ) );
         }
-        curl_close( $ch_start );
 
         if ( !class_exists( 'ZipArchive' ) ){
             error_log( 'PHP ZipArchive is not installed or enabled.' );

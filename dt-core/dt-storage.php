@@ -193,7 +193,6 @@ class DT_Storage_API {
             $finfo = finfo_open( FILEINFO_MIME_TYPE );
             if ( $finfo ) {
                 $detected = finfo_file( $finfo, $tmp );
-                finfo_close( $finfo );
                 if ( !empty( $detected ) ) {
                     $type = $detected;
                 }

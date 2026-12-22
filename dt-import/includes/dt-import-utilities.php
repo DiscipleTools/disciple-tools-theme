@@ -156,7 +156,6 @@ class DT_CSV_Import_Utilities {
         // Check file type
         $file_info = finfo_open( FILEINFO_MIME_TYPE );
         $mime_type = finfo_file( $file_info, $file_data['tmp_name'] );
-        finfo_close( $file_info );
 
         $allowed_types = [ 'text/csv', 'text/plain', 'application/csv' ];
         if ( !in_array( $mime_type, $allowed_types ) ) {

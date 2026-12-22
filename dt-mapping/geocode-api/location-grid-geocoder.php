@@ -501,8 +501,6 @@ if ( ! class_exists( 'Location_Grid_Geocoder' ) ) {
             curl_exec( $ch );
             $retcode = curl_getinfo( $ch, CURLINFO_HTTP_CODE );
 
-            curl_close( $ch );
-
             // $retcode >= 400 -> not found, $retcode = 200, found.
             if ( $retcode === 200 ) {
                 return true;

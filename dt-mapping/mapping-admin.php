@@ -1466,7 +1466,6 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 {
                     error_log( 'Error :- '.curl_error( $ch_start ) );
                 }
-                curl_close( $ch_start );
 
                 $zip = new ZipArchive();
                 if ( $zip->open( $local_zip_path ) === true ) {
@@ -1502,7 +1501,6 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 {
                     error_log( 'Error :- '.curl_error( $ch_start ) );
                 }
-                curl_close( $ch_start );
                 fclose( $zip_resource );
                 if ( !$page ) {
                     // an interrupted download leaves part of the file
@@ -2840,7 +2838,6 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             {
                 error_log( 'Error :- '.curl_error( $ch_start ) );
             }
-            curl_close( $ch_start );
 
             if ( !class_exists( 'ZipArchive' ) ){
                 error_log( 'PHP ZipArchive is not installed or enabled.' );
