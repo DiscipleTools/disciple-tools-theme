@@ -1018,7 +1018,8 @@ class Disciple_Tools_Users
 
         $default = false;
         if ( $type === 'notifications' ){
-            $default = true;
+            // other channels are off until the user switches them on
+            $default = (bool) preg_match( '/_(web|email)$/', $preference_key );
         }
 
         if ( $value === '' ){

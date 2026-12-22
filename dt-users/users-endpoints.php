@@ -174,7 +174,7 @@ class Disciple_Tools_Users_Endpoints
         $user_id = !empty( $params['user_id'] ) ? $params['user_id'] : get_current_user_id();
 
         // Ensure identified user has sufficient permissions to app switch.
-        if ( current_user_can( 'manage_dt' ) || ( intval( $user_id ) === get_current_user_id() ) ) {
+        if ( ( current_user_can( 'manage_dt' ) && is_user_member_of_blog( (int) $user_id ) ) || ( intval( $user_id ) === get_current_user_id() ) ) {
             if ( !empty( $params['app_key'] ) && $user_id ) {
                 if ( !Disciple_Tools_Users::is_user_app_key( $params['app_key'] ) ) {
                     return new WP_Error( __METHOD__, 'Unknown app', [ 'status' => 400 ] );
@@ -381,7 +381,7 @@ class Disciple_Tools_Users_Endpoints
             $new_location_grid_meta = [];
             foreach ( $params['user_location']['location_grid_meta'] as $grid_meta ) {
                 if ( isset( $grid_meta['grid_meta_id'] ) ) {
-                    $new_location_grid_meta[] = Disciple_Tools_Users::delete_user_location_meta( $params['user_location']['location_grid_meta'][0]['grid_meta_id'], $user_id );
+                    $new_location_grid_meta[] = Disciple_Tools_Users::delete_user_location_meta( $grid_meta['grid_meta_id'], $user_id );
                 }
             }
 

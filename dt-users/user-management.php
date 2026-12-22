@@ -345,6 +345,8 @@ class DT_User_Management
                 'overall_status' => [ '-closed', '-paused' ],
                 'sort' => 'last_modified'
             ], false );
+            $update_needed['posts'] = self::filter_viewable_contacts( $update_needed['posts'] );
+            $to_accept['posts'] = self::filter_viewable_contacts( $to_accept['posts'] );
             if ( sizeof( $update_needed['posts'] ) > 5 ) {
                 $update_needed['posts'] = array_slice( $update_needed['posts'], 0, 5 );
             }
@@ -358,8 +360,6 @@ class DT_User_Management
                 $contact->last_modified_msg = esc_attr( sprintf( __( '%s days since last update', 'disciple_tools' ), $days_different ), 'disciple_tools' );
             }
 
-            $update_needed['posts'] = self::filter_viewable_contacts( $update_needed['posts'] );
-            $to_accept['posts'] = self::filter_viewable_contacts( $to_accept['posts'] );
             $user_response['update_needed'] = $update_needed;
             $user_response['needs_accepted'] = $to_accept;
         }
