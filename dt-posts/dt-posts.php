@@ -2373,9 +2373,14 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
 
         // The revert saves with permission checks off, so leave out what the user may not change.
+        $post_settings = self::get_post_settings( $post_type );
         foreach ( $post_updates as $field_key => $value ){
             if ( is_wp_error( self::check_restricted_fields( $post_type, [ $field_key => $value ], $post_id ) ) ){
                 unset( $post_updates[$field_key] );
+            } elseif ( in_array( $field_key, $post_settings['connection_types'], true ) && isset( $value['values'] ) ){
+                $post_updates[$field_key]['values'] = array_values( array_filter( $value['values'], function ( $connection ) use ( $post_settings, $field_key, $post ){
+                    return !is_wp_error( self::check_new_connection_permissions( $post_settings, [ $field_key => [ 'values' => [ $connection ] ] ], $post ) );
+                } ) );
             }
         }
 

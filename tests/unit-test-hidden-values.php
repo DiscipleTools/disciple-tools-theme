@@ -148,6 +148,23 @@ class Hidden_Values_Test extends WP_UnitTestCase {
         $this->assertSame( $this->viewer, get_current_user_id() );
     }
 
+    public function test_revert_only_restores_connections_the_user_may_add() {
+        $private = $this->contact( $this->viewer, [ 'title' => 'Private', 'type' => 'personal' ] );
+        $open = $this->contact( $this->owner, [ 'title' => 'Open' ] );
+        $contact_id = $this->contact( $this->owner );
+        $link = function ( $extra ) use ( $private, $open ) {
+            return [ 'relation' => [ 'values' => [ [ 'value' => $private ] + $extra, [ 'value' => $open ] + $extra ] ] ];
+        };
+        $this->assertNotWPError( DT_Posts::update_post( 'contacts', $contact_id, $link( [] ), true, false ) );
+        global $wpdb;
+        $wpdb->query( $wpdb->prepare( "UPDATE $wpdb->dt_activity_log SET hist_time = hist_time - 100 WHERE object_id = %d", $contact_id ) );
+        $this->assertNotWPError( DT_Posts::update_post( 'contacts', $contact_id, $link( [ 'delete' => true ] ), true, false ) );
+        $this->assertNotWPError( DT_Posts::revert_post_activity_history( 'contacts', $contact_id, [ 'ts_start' => time() - 50, 'ts_end' => time() + 10 ] ) );
+        wp_cache_flush();
+        $contact = DT_Posts::get_post( 'contacts', $contact_id, false, false );
+        $this->assertSame( [ $open ], array_map( 'intval', array_column( $contact['relation'] ?? [], 'ID' ) ) );
+    }
+
     public function test_private_contacts_are_left_out_of_project_maps() {
         global $wpdb;
         $private = $this->contact( $this->owner, [ 'title' => 'Private', 'type' => 'personal' ] );
