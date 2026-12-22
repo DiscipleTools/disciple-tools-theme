@@ -156,7 +156,9 @@ jQuery(document).ready(function ($) {
       $.each(activities, function (idx, activity) {
         // Extract/Format values of interest
         let activity_heading = window.SHAREDFUNCTIONS.escapeAndLinkText(
-          window.lodash.unescape(activity['object_note']),
+          window.lodash
+            .unescape(activity['object_note'])
+            .replace(/&#0*39;/g, "'"),
         );
         let field_label = '---';
         let revert_but_tooltip =

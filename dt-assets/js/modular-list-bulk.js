@@ -1439,11 +1439,12 @@
         field_type: value.type,
         hidden: value.hidden || false,
         private: value.private || false, // Include private flag
+        readonly: value.readonly || false,
         icon: value.icon || null,
       }))
       .filter((field) => {
-        // Exclude hidden and private fields
-        return !field.hidden && !field.private;
+        // Exclude hidden, private and readonly fields
+        return !field.hidden && !field.private && !field.readonly;
       });
   }
 

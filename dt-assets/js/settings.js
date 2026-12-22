@@ -108,7 +108,7 @@ function initSettingsAppToggles() {
       const appKey = e.currentTarget.dataset.appKey;
       const oldChecked = e.detail.oldValue;
       app_switch(window.wpApiSettingsPage.current_user_id, appKey, () => {
-        e.currentTarget.checked = oldChecked;
+        el.checked = oldChecked;
       });
     });
   });
@@ -225,7 +225,7 @@ function initSettingsNotificationToggles() {
       const type = e.currentTarget.dataset.preferenceType ?? null;
       const oldVal = e.detail.oldValue;
       switch_preference(key, type, () => {
-        e.currentTarget.checked = oldVal;
+        el.checked = oldVal;
       });
     });
   });
