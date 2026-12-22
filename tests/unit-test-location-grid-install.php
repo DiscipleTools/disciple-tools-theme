@@ -17,6 +17,9 @@ class Location_Grid_Install_Test extends WP_UnitTestCase {
         array_map( 'unlink', glob( $this->mirror . '/location_grid/*' ) );
         rmdir( $this->mirror . '/location_grid' );
         rmdir( $this->mirror );
+        $download_dir = trailingslashit( wp_upload_dir()['basedir'] ) . 'location_grid_download';
+        array_map( 'unlink', glob( $download_dir . '/grid.tsv*' ) );
+        rmdir( $download_dir );
         parent::tear_down();
     }
 
