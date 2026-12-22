@@ -1,6 +1,6 @@
 # Removing Foundation JS (DtUI)
 
-Status: **Phase 1 (Modal) implemented, not yet released.** Foundation's **CSS** is out of scope: classes like `grid-x`, `cell`, `button`, `reveal`, `dropdown-pane` stay. Only the JavaScript plugins are being replaced.
+Status: **Phase 1 (Modal) merged. Phase 3 (mobile nav and sticky) implemented on its branch; phase 2 in progress.** Foundation's **CSS** is out of scope: classes like `grid-x`, `cell`, `button`, `reveal`, `dropdown-pane` stay. Only the JavaScript plugins are being replaced.
 
 ## Why
 
@@ -69,17 +69,17 @@ Counts are occurrences in the theme (excluding `vendor`, `node_modules`, `build`
 | **Accordion** | `data-accordion` ×18 / `data-accordion-item` ×11 (list filters, maps legends built in JS, user templates); code reads/writes `.accordion-item.is-active` | none seen | `data-multi-expand`, `data-allow-all-closed` | Keep `.accordion-item`/`is-active` classes, vanilla toggle | 2 |
 | **Tabs** | `data-tabs` ×6 (filter modal, user management, assign-role); `change.zf.tabs` listener in modular-list.js; modular-list toggles `.tabs-panel.is-active` itself | none seen | `data-tabs-target` | ~60-line vanilla tabs with ARIA; fire `change.zf.tabs` | 2 |
 | **ResponsiveAccordionTabs** | archive-template.php ×2 (list filter tabs: `accordion medium-tabs large-accordion`) | none seen | | Probably just the accordion (the config is accordion at every size *except* medium); confirm with design | 2 |
-| **Dropdown** (pane) | `data-dropdown` ×3 (notifications pane, mobile add-new, comment reactions built in comments.js); `data-toggle` ×4 | none seen | `data-position`, `data-alignment`, `data-hover`, `data-hover-pane`, `data-close-on-click`; `.foundation('close')` on mobile add-new | Popover API (`popover` + anchor positioning, with a JS position fallback) | 3 |
-| **DropdownMenu** | `data-dropdown-menu` ×6 (top nav "More", list bulk-actions, details bar, module-access) | none seen | `data-click-open`, `dropdownmenu-arrow-color` | CSS `:hover`/`:focus-within` + a small click/keyboard script | 3 |
-| **OffCanvas** | header.php + nav-offcanvas.php (mobile nav) | none seen | | `<dialog>` drawer (could reuse modal internals) | 3 |
-| **ResponsiveToggle** | nav-topbar.php ×1 (`data-responsive-toggle='top-bar-menu'`) | none seen | | Few lines of JS plus a media query | 3 |
-| **Sticky** | top bar, list page header, settings side nav (×3) | none seen | `data-margin-top`, `data-top-anchor`, `data-sticky-on`, `data-options` | `position: sticky` (CSS only) | 4 |
-| **Magellan** | template-settings.php ×6 targets | **plugin-starter-template** profile-settings tile. `template-settings.php:601` **documents `data-magellan-target` for plugins**, so treat it as a public contract | | `scroll-margin-top` + `IntersectionObserver` for active-link highlighting; keep reading `data-magellan-target` | 4 |
-| **SmoothScroll** | template-settings.php ×1 | none seen | `data-offset` | `scroll-behavior: smooth` + `scroll-margin-top` | 4 |
-| **MediaQuery** util | `Foundation.MediaQuery.only('small')` ×2 (modular-list.js), `.current` ×1 (footer-scripts.js) | none seen | | `DtUI.media.is('small')` on top of `matchMedia`, using the same breakpoints as `_settings.scss` | 4 |
-| Drilldown, Equalizer, Toggler, ResponsiveMenu | **Registered but no markup anywhere** | none seen | | Unregister; leave a no-op compat stub with a warning | 4 |
-| Tooltip | `data-tooltip` ×12 (settings, details bar, magic-url setup, admin tabs) | none seen | | **Already broken: Tooltip isn't imported**, so these show nothing. Fix with `title`, or a small popover-based tooltip | 5 (optional fix) |
-| Abide (form validation) | `data-abide` ×5 (login, new user) | none seen | | **Already inert: not imported.** Native constraint validation is what actually runs. Remove the attributes | 5 (cleanup) |
+| **Dropdown** (pane) | `data-dropdown` ×3 (notifications pane, mobile add-new, comment reactions built in comments.js); `data-toggle` ×4 | none seen | `data-position`, `data-alignment`, `data-hover`, `data-hover-pane`, `data-close-on-click`; `.foundation('close')` on mobile add-new | Popover API (`popover` + anchor positioning, with a JS position fallback) | 4 |
+| **DropdownMenu** | `data-dropdown-menu` ×6 (top nav "More", list bulk-actions, details bar, module-access) | none seen | `data-click-open`, `dropdownmenu-arrow-color` | CSS `:hover`/`:focus-within` + a small click/keyboard script | 4 |
+| **OffCanvas** | header.php + nav-offcanvas.php (mobile nav). The `.off-canvas-wrapper` (`overflow: hidden`) wrapped the whole page and broke CSS `position: sticky` everywhere. | demo-content appends modals to `.off-canvas-content`. **share-app**, **streams** (`magic/magic-reports.php`), **reporting-app** (`magic/portal.php`), **prayer-list** (`magic-link/prayer-list-daily.html`) and **saturation-map** (`pages/pray/action-global-map.php`, `action-custom-map.php`, `pages/race/big-map.php`) have their own `data-off-canvas` menus and panels on magic link pages, which load the theme's `site-js`. dt-learn sets `height: 100%` on `.off-canvas-wrapper` / `.off-canvas-content`. autolink and dashboard hook `off_canvas_menu_options`, which the theme stopped reading in #1203 (both navs use `dt_nav` / `desktop_navbar_menu_options`). | | `<dialog>` drawer (`DtUI.drawer`) | 3 ✅ theme. Plugin use deprecated (console warning); removed in 6 |
+| **ResponsiveToggle** | nav-topbar.php ×1 (`data-responsive-toggle='top-bar-menu'`). Never registered in `init-foundation.js`, so it did nothing. | none seen | | Removed (the mobile and desktop bars already use `show-for-small-only` / `hide-for-small-only`) | 3 ✅ |
+| **Sticky** | top bar, list page header, settings side nav (×3) | **prayer-list**: `data-sticky` title bar on its daily magic link page (`magic-link/prayer-list-daily.html`), inside its own `.off-canvas-wrapper` | `data-margin-top`, `data-top-anchor`, `data-sticky-on`, `data-options` | `position: sticky` (CSS only, `_dt-ui-layout.scss`) | 3 ✅ theme (moved up from 4: it depends on removing the off-canvas wrapper). Plugin use deprecated (console warning); removed in 6 |
+| **Magellan** | template-settings.php ×6 targets | **plugin-starter-template** profile-settings tile. `template-settings.php:601` **documents `data-magellan-target` for plugins**, so treat it as a public contract | | `scroll-margin-top` + `IntersectionObserver` for active-link highlighting; keep reading `data-magellan-target` | 5 |
+| **SmoothScroll** | template-settings.php ×1 | none seen | `data-offset` | `scroll-behavior: smooth` + `scroll-margin-top` | 5 |
+| **MediaQuery** util | `Foundation.MediaQuery.only('small')` ×2 (modular-list.js), `.current` ×1 (footer-scripts.js) | none seen | | `DtUI.media.is('small')` on top of `matchMedia`, using the same breakpoints as `_settings.scss` | 5 |
+| Drilldown, Equalizer, Toggler, ResponsiveMenu | **Registered but no markup anywhere** | none seen | | Unregister; leave a no-op compat stub with a warning | 5 |
+| Tooltip | `data-tooltip` ×12 (settings, details bar, magic-url setup, admin tabs) | none seen | | **Already broken: Tooltip isn't imported**, so these show nothing. Fix with `title`, or a small popover-based tooltip | 6 (optional fix) |
+| Abide (form validation) | `data-abide` ×5 (login, new user) | none seen | | **Already inert: not imported.** Native constraint validation is what actually runs. Remove the attributes | 6 (cleanup) |
 
 ### Things to know
 
@@ -124,19 +124,46 @@ The theme's own call sites (`.foundation('open')` → `DtUI.modal.open()`) can b
 - Compat: `.foundation('down', $target)` / `'up'` / `'toggle'` on accordion menus. **Plugins built from the starter template call this.** Fire `change.zf.tabs`. `$(container).foundation()` must initialize accordions built in JS (the maps libraries do this).
 - Decide what ResponsiveAccordionTabs should become (see the inventory).
 
-### Phase 3: Dropdown, DropdownMenu, OffCanvas, ResponsiveToggle
+### Phase 3: Mobile nav (OffCanvas) and Sticky ✅ (branch `foundation-js-removal-mobile-nav-sticky`)
+
+OffCanvas and Sticky are done together because one blocked the other: the off-canvas layout wrapped the whole page in `.off-canvas-wrapper`, whose `overflow: hidden` makes CSS `position: sticky` impossible. That is why the theme needed Foundation's JS Sticky.
+
+- **Page wrapper.** `.off-canvas-wrapper` is gone. The content wrapper keeps the `off-canvas-content` class (plus `dt-page-content`), because release notifications, user initial setup and demo-content append modals to it. It uses `overflow-x: clip`, which clips wide content like before without breaking sticky.
+- **Mobile nav.** A new slide-in drawer, `dt-assets/parts/nav-mobile.php` (was `nav-offcanvas.php`), driven by `DtUI.drawer` (`dt-ui/drawer.js`):
+  - A `<dialog>` opened with `showModal()`, so the page behind is inert, focus stays inside (or goes to the browser's own toolbar) and Escape closes it. A backdrop click or the × button also closes it, and it closes when the window widens to the desktop layout (`data-close-media`).
+  - It keeps `id="off-canvas"`, so `data-open="off-canvas"` and `$('#off-canvas').foundation('open'|'close'|'toggle')` keep working (via `$el.data('zfPlugin')`).
+  - The same menu data as the desktop nav (`dt_default_menu_array()`). It marks the current page with `aria-current="page"`, shows each settings item's own icon, and slides in from the right in RTL.
+  - The menu button gets `aria-label`, `aria-controls` and `aria-expanded`.
+  - The drawer has no `data-accordion-menu` any more. Its submenus were always expanded.
+- **Sticky (CSS).** Desktop: the main `header.header` (`.dt-page-content > header.header`, not the `<noscript>` and outdated-browser notices that reuse the class) is `position: sticky` (CSS sticky only works within the parent, so the whole header sticks, including the record details bar and anything hooked into `dt_nav_add_before`/`after`). The list actions bar (`.dt-sticky-list-actions`) sticks right below the header, and the settings side nav (`.dt-sticky-settings-nav`) 1rem below it. The header's height comes from `dt-ui/layout.js`, which publishes `--dt-header-height` and `--dt-title-bar-height` on `<html>` (kept current with a `ResizeObserver`), so a taller header (a plugin banner, wrapping nav items) doesn't cover them. The header has `z-index: 10`, above the actions bar (9), so its dropdowns open over it. All three use `--wp-admin--admin-bar--height`, so they sit below the WordPress admin bar when it shows. Mobile is unchanged: nothing sticks.
+- **Nav color.** The drawer header and highlights use the Sass `$primary-color`, like the top nav, not `var(--primary-color)`: plugins redefine that custom property for their own pages (Dashboard sets it to `#2c2c2c`).
+- **Plugins: OffCanvas and Sticky stay registered, deprecated.** Several plugins' magic link pages have their own Foundation off-canvas menus and panels: share-app, streams, reporting-app, prayer-list and saturation-map. prayer-list's daily page also has a `data-sticky` title bar (see the inventory). Magic links load the theme's `site-js`, so both plugins stay registered for them until they migrate. Each is registered as a subclass (`DeprecatedOffCanvas`, `DeprecatedSticky` in `init-foundation.js`) that logs one `console.warn` per page, naming the element, the first time one starts. The theme itself uses neither (no `data-off-canvas` or `data-sticky` in its markup), so theme pages log nothing. The `div.sticky-container { z-index: 1 }` rule in `_main.scss` is kept for the same reason. share-app already has a PR (branch `replace-offcanvas-menu-with-tabs`) that replaces its menu with two plain links at the top (Share / My Map).
+- **Wrapper audit.** Everything found that referenced the wrapper: modals appended to `.off-canvas-content` (theme release notifications and initial setup, demo-content), which is kept; dt-learn's `height: 100%` on `.off-canvas-wrapper, .off-canvas-content`, which still works because `.off-canvas-content` is now a direct child of `<body>`; share-app's own `.off-canvas-wrapper` on a magic link page, which doesn't use `header.php`. Foundation's remaining `.off-canvas-content` CSS only applies with the state classes OffCanvas JS adds when it is used, so it does nothing to the theme's wrapper.
+- **Removed:** the theme's `data-off-canvas` and `data-sticky` markup, the `data-responsive-toggle` attribute (ResponsiveToggle was never registered), the `footer-scripts.js` workaround that stripped sticky from the mobile title bar, and the unused `#wpadminbar.add` line.
+- **Notes for plugin authors** (for the PR description and release notes):
+  - On desktop, the whole page header now sticks, not just the top nav. That includes the record details bar and anything a plugin hooks into `dt_nav_add_before` / `dt_nav_add_after` (banners, notices). Keep those short, or hide them once read: on short screens the header, details bar and list actions bar together take up more of the screen. Mobile is unchanged.
+  - Foundation OffCanvas (`data-off-canvas`) and Sticky (`data-sticky`) are deprecated. They still work, but log a console warning. See the migration notes below.
+  - The page no longer has the `.off-canvas-wrapper` element. `.off-canvas-content` is still there, so appending modals to it keeps working.
+- **Migrating a plugin off OffCanvas and Sticky** (what the console warnings point to):
+  - For a menu of a few links, use plain links or buttons on the page (what share-app did). This works with any theme version.
+  - For a slide-in panel, use `<dialog id="my-panel" class="dt-drawer" data-dt-drawer>` with a `.dt-drawer__panel` inside, and open it with `data-open="my-panel"` / `data-close` or `DtUI.drawer.open('my-panel')`. Copy the structure of `dt-assets/parts/nav-mobile.php`. This needs a theme version that has `DtUI.drawer`.
+  - For Sticky, use CSS `position: sticky; top: 0` on the element. CSS sticky doesn't work inside an ancestor with `overflow: hidden`, such as Foundation's `.off-canvas-wrapper`, so remove the off-canvas layout first (or use `overflow-x: clip` instead). This works with any theme version.
+- Manual checklist: [foundation-js-removal-mobile-nav-tests.md](foundation-js-removal-mobile-nav-tests.md).
+- **Later:** a bottom tab bar for mobile (the top 3–4 nav items, with the rest in a "More" sheet) is a candidate for the design refresh. `DtUI.drawer` can be reused for the "More" sheet.
+
+### Phase 4: Dropdown, DropdownMenu
 
 - Dropdown panes → Popover API. `data-toggle="id"` goes through `triggers.js`. Leave non-DtUI `data-toggle` values alone; some plugins use Bootstrap-style `data-toggle="dropdown"`.
 - Keep `.foundation('close')` working on panes (footer-scripts.js and others use it).
-- The top nav and off-canvas are on every page, so test them on mobile and with an RTL language.
+- The top nav is on every page, so test it on mobile and with an RTL language. The notification dropdown is positioned inside the sticky `<header>` since phase 3; check its position when scrolled.
 
-### Phase 4: Sticky, Magellan, SmoothScroll, MediaQuery; drop unused plugins
+### Phase 5: Magellan, SmoothScroll, MediaQuery; drop unused plugins
 
 - These are mostly CSS. Keep honoring `data-magellan-target`, because the settings page documents it for plugins.
 - Provide `DtUI.media` and a `Foundation.MediaQuery` shim (`current`, `only`, `atLeast`, `is`).
 - Remove Drilldown, Equalizer, Toggler and ResponsiveMenu.
 
-### Phase 5: Remove `foundation-sites` JS
+### Phase 6: Remove `foundation-sites` JS
 
 - Delete `init-foundation.js`. `foundation-compat.js` becomes a stand-alone stub providing `window.Foundation` + `$.fn.foundation`. It routes to DtUI and warns for anything else instead of throwing.
 - Optional: fix `data-tooltip` (currently broken) and delete inert `data-abide` attributes.

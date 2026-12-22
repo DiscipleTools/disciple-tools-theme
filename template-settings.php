@@ -95,9 +95,9 @@ $multiplier_fields = [
 
     <div id="inner-content" class="grid-x grid-margin-x grid-margin-y">
 
-        <div class="large-3 medium-3 small-12 cell " data-sticky-container>
+        <div class="large-3 medium-3 small-12 cell">
 
-            <section id="" class="small-12 cell sticky" data-sticky data-top-anchor="settings" data-sticky-on="medium" data-margin-top="4">
+            <section id="" class="small-12 cell dt-sticky-settings-nav">
 
                 <div class="bordered-box">
 

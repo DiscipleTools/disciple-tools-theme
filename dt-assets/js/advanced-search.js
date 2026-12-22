@@ -5,7 +5,12 @@ jQuery(document).ready(function ($) {
   let fetch_more_text = window.advanced_search_settings.fetch_more_text;
 
   // Open the advanced search modal
-  $(document).on('click', '.advanced-search-nav-button', function () {
+  $(document).on('click', '.advanced-search-nav-button', function (e) {
+    // The default link is "#": following it would scroll the page to the top
+    // behind the modal. (A plugin can set a real URL via the dt_nav filter.)
+    if ($(this).attr('href') === '#') {
+      e.preventDefault();
+    }
     reset_widgets();
     $('#advanced-search-modal').foundation('open');
     $('#advanced-search-modal-form-query').focus();

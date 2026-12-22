@@ -115,7 +115,7 @@ Several of these sit in the **admin actions** dropdown in the record's top bar.
 - [ ] **release-modal**: click the **NEW** release-notification icon in the top bar. Uses `new Foundation.Reveal()` and `.data('zfPlugin')`. Test it on a **list, record or metrics page**. The modal is only added on list pages, record pages and pages in the main nav menu, but the icon shows everywhere; elsewhere (e.g. `/settings`) clicking it does nothing. That's an existing bug, not the shim. Clicking also marks the release read **before** opening, so you get one try. To retry, delete your `dt_release_notification` user meta. `release-notifications.php:37-46`, `notifications.js:85-104`
 - [ ] **user_notify_modal**: shown on first login after a user is created, if they get the setup notice. `user-initial-setup.php:92`
 - [ ] **request-record-access-modal**: open a record you don't have access to (403 page) → **Request access**. `403.php`, `request-record-access.js:12`
-- [ ] **off-canvas** (mobile nav, **not** a modal, still Foundation): on mobile, the ☰ menu button. Check that it still opens and closes. Its `data-open` must be ignored by DtUI. `nav-topbar.php:228`
+- [ ] **off-canvas** (mobile nav, **not** a modal): on mobile, the ☰ menu button. Since phase 3 this is a `DtUI.drawer` (see [foundation-js-removal-mobile-nav-tests.md](foundation-js-removal-mobile-nav-tests.md)); check that DtUI.modal doesn't claim it. `nav-topbar.php`, `nav-mobile.php`
 
 ## Plugins (the ones checked out locally)
 

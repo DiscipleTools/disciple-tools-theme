@@ -2,13 +2,6 @@
 These functions make sure WordPress
 and Foundation play nice together.
 */
-if (window.Foundation.MediaQuery.current == 'small') {
-  jQuery('.title-bar')
-    .removeAttr('data-sticky')
-    .removeClass('is-anchored is-at-bottom')
-    .attr('style', '');
-}
-
 window.Foundation.Reveal.defaults.closeOnClick = false;
 jQuery(document).foundation();
 
@@ -35,11 +28,6 @@ jQuery(document).ready(function () {
  * Custom javascript for Disciple.Tools
  *
  * */
-jQuery(document).ready(($) => {
-  // This adds padding to the top of the offcanvas menu, if the wp admin bar is turned on for the profile.
-  $('#wpadminbar').addClass('add');
-});
-
 //Hide Top Menu More button if all items are showing
 document.addEventListener('DOMContentLoaded', top_bar_menu_more_button);
 window.addEventListener('resize', top_bar_menu_more_button);
