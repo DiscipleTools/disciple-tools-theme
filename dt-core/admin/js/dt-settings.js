@@ -1213,7 +1213,7 @@ jQuery(document).ready(function ($) {
         .then(function () {
           closeModal();
           let field_element = $(
-            `.sortable-field[data-key="${field_key}"] .field-settings-table-field-option[data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
+            `.sortable-field[data-key="${field_key}"] .field-settings-table-field-option[data-field-option-key="${$.escapeSelector(String(field_option_key))}"]`,
           );
           field_element.css('background', '#e14d43');
           field_element.fadeOut(500, function () {
@@ -2691,14 +2691,14 @@ jQuery(document).ready(function ($) {
           field_option_key
         ] = result;
         let edited_field_option_element = $(
-          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
+          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${$.escapeSelector(String(field_option_key))}"]`,
         );
         edited_field_option_element.parent().removeClass('submenu-highlight');
         edited_field_option_element[0].innerText = new_field_option_label;
 
         //show or hide the hidden icon
         $(
-          `.field-settings-table-field-option[data-field-key=${field_key}][data-field-option-key="${dt_shared.escape(field_option_key)}"] .hidden-icon`,
+          `.field-settings-table-field-option[data-field-key=${field_key}][data-field-option-key="${$.escapeSelector(String(field_option_key))}"] .hidden-icon`,
         ).toggle(result.deleted);
         show_preview_tile(tile_key);
         closeModal();
@@ -2755,10 +2755,10 @@ jQuery(document).ready(function ($) {
         ];
 
         let edited_field_option_content_element = $(
-          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
+          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${$.escapeSelector(String(field_option_key))}"]`,
         );
         let edited_field_option_parent_element = $(
-          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${dt_shared.escape(field_option_key)}"]`,
+          `.field-name-content[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"][data-field-option-key="${$.escapeSelector(String(field_option_key))}"]`,
         ).parent();
 
         edited_field_option_parent_element.removeClass('submenu-highlight');
