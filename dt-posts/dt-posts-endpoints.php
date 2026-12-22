@@ -1505,6 +1505,12 @@ class Disciple_Tools_Posts_Endpoints {
         $meta_key  = sanitize_text_field( wp_unslash( $params['meta_key'] ) );
         $file_key  = sanitize_text_field( wp_unslash( $params['file_key'] ) );
 
+        // Only file fields hold checked storage keys
+        $field_type = DT_Posts::get_post_field_settings( $post_type )[$meta_key]['type'] ?? '';
+        if ( !in_array( $field_type, [ 'file_upload', 'image' ], true ) ) {
+            return new WP_Error( __METHOD__, 'Not a file field: ' . $meta_key, [ 'status' => 403 ] );
+        }
+
         // Verify file exists in post meta and extract file info
         $meta_key_value = get_post_meta( $post_id, $meta_key, true );
         $file_found = false;
