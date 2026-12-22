@@ -203,7 +203,10 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
             $ts_end = strtotime( $params['date_end'] . ' 23:59:59' );
 
             // Fetch associated field settings.
-            $settings = $this->get_field_settings( $params['post_type'] )[$params['field']];
+            $settings = is_string( $params['field'] ) ? $this->get_field_settings( $params['post_type'] )[$params['field']] ?? null : null;
+            if ( empty( $settings ) ){
+                return new WP_Error( __METHOD__, 'Invalid field', [ 'status' => 400 ] );
+            }
             $field_type = $settings['type'];
 
             // Proceed with generating corresponding select SQL parts.
@@ -380,7 +383,8 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
 
     /**
      * Leave out private contacts, and blank contact details, on rows whose record the viewer cannot view.
-     * Rows found by searching for a contact detail are left out instead, because the match itself reveals it.
+     * Rows found by searching for a contact detail or a private contact are left out instead, because the match itself
+     * reveals it.
      *
      * @param array $posts
      * @param string $post_type
@@ -392,15 +396,15 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
         if ( empty( $posts ) ){
             return $posts;
         }
-        $hidden_ids = $post_type === 'contacts' ? DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'id' ) ) : [];
+        $hidden_ids = $post_type === 'contacts' ? array_flip( DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'id' ) ) ) : [];
 
-        $hidden_connected_ids = DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'connected_id' ) );
+        $hidden_connected_ids = array_flip( DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'connected_id' ) ) );
 
         $can_view = [];
         $rows = [];
         foreach ( $posts as $post ){
             $id = (int) $post['id'];
-            if ( in_array( $id, $hidden_ids, true ) ){
+            if ( isset( $hidden_ids[$id] ) ){
                 continue;
             }
             if ( $field_type === 'communication_channel' ){
@@ -414,7 +418,10 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                     $post['new_value'] = '';
                 }
             }
-            if ( isset( $post['connected_id'] ) && in_array( (int) $post['connected_id'], $hidden_connected_ids, true ) ){
+            if ( isset( $post['connected_id'], $hidden_connected_ids[ (int) $post['connected_id'] ] ) ){
+                if ( $has_value_filter ){
+                    continue;
+                }
                 $post['new_value'] = '';
             }
             unset( $post['connected_id'] );
