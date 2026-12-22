@@ -32,6 +32,9 @@ class Disciple_Tools_Scripts extends Disciple_Tools_Abstract_Menu_Base {
 
         // Allow SVG uploads
         add_filter( 'upload_mimes', function ( $mime_types ) {
+            if ( !current_user_can( 'unfiltered_html' ) ) {
+                return $mime_types;
+            }
             $mime_types['svg']  = 'image/svg+xml';
             $mime_types['svgz'] = 'image/svg+xml';
 
@@ -40,6 +43,9 @@ class Disciple_Tools_Scripts extends Disciple_Tools_Abstract_Menu_Base {
 
         // Ensure WP is able to correctly identify SVGs
         add_filter( 'wp_check_filetype_and_ext', function ( $data = null, $file = null, $filename = null, $mimes = null ) {
+            if ( !current_user_can( 'unfiltered_html' ) ) {
+                return $data;
+            }
             $ext = $data['ext'] ?? '';
             if ( strlen( $ext ) < 1 ) {
                 $exploded = explode( '.', $filename );

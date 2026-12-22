@@ -331,7 +331,7 @@ $multiplier_fields = [
                                 foreach ( $apps_list as $app_key => $app_value ) :
                                     $display = $app_value['settings_display'] ?? true;
                                     if ( $display === true ) {
-                                        $app_user_key = get_user_option( $app_key );
+                                        $app_user_key = Disciple_Tools_Users::get_app_key( get_current_user_id(), $app_key );
                                         $app_url_base = trailingslashit( trailingslashit( site_url() ) . $app_value['url_base'] );
                                         $app_link = false;
                                         if ( $app_user_key ) {
@@ -362,7 +362,7 @@ $multiplier_fields = [
                                                     class="settings-app-toggle"
                                                     data-app-key="<?php echo esc_attr( $app_key ); ?>"
                                                     label="<?php echo esc_attr( __( 'Enable', 'disciple_tools' ) ); ?>"
-                                                    <?php echo isset( $dt_user_meta[ $wpdb->prefix . $app_key ] ) ? 'checked' : ''; ?>
+                                                    <?php echo $app_user_key ? 'checked' : ''; ?>
                                                 ></dt-toggle>
                                             </td>
                                         </tr>

@@ -113,7 +113,7 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
             global $wpdb;
             $grid_meta_id = $wpdb->get_var( $wpdb->prepare(
                 "SELECT grid_meta_id FROM $wpdb->dt_location_grid_meta
-                    WHERE post_id = %s AND lat = %s AND lng = %s;", $post_id, $latitude, $longitude ) );
+                    WHERE post_id = %s AND post_type = %s AND lat = %s AND lng = %s;", $post_id, get_post_type( $post_id ), $latitude, $longitude ) );
 
             return $grid_meta_id;
         }
@@ -223,7 +223,7 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
             $status = false;
 
             if ( 'all' === $type ) {
-                $wpdb->delete( $wpdb->dt_location_grid_meta, [ 'post_id' => $post_id ] );
+                $wpdb->delete( $wpdb->dt_location_grid_meta, [ 'post_id' => $post_id, 'post_type' => get_post_type( $post_id ) ] );
                 $status = true;
             }
 
@@ -245,13 +245,16 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
                             break;
                         }
 
-                        $postmeta_id_location_grid = $wpdb->get_var( $wpdb->prepare( "SELECT postmeta_id_location_grid FROM $wpdb->dt_location_grid_meta WHERE grid_meta_id = %d", $grid_meta_id ) );
+                        $postmeta_id_location_grid = $wpdb->get_var( $wpdb->prepare( "SELECT postmeta_id_location_grid FROM $wpdb->dt_location_grid_meta WHERE grid_meta_id = %d AND post_id = %d AND post_type = %s", $grid_meta_id, $post_id, get_post_type( $post_id ) ) );
 
-                        delete_metadata_by_mid( 'post', $postmeta_id_location_grid );
+                        if ( $postmeta_id_location_grid ) {
+                            delete_metadata_by_mid( 'post', $postmeta_id_location_grid );
+                        }
                         $wpdb->delete(
                             $wpdb->dt_location_grid_meta,
                             [
                                 'post_id' => $post_id,
+                                'post_type' => get_post_type( $post_id ),
                                 'grid_meta_id' => $grid_meta_id,
                             ]
                         );
@@ -357,11 +360,14 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
 
                 switch ( $type ) {
                     case 'grid_meta_id':
-                        $postmeta_id_location_grid = $wpdb->get_var( $wpdb->prepare( "SELECT postmeta_id_location_grid FROM $wpdb->dt_location_grid_meta WHERE grid_meta_id = %d", $grid_meta_id ) );
+                        $postmeta_id_location_grid = $wpdb->get_var( $wpdb->prepare( "SELECT postmeta_id_location_grid FROM $wpdb->dt_location_grid_meta WHERE grid_meta_id = %d AND post_id = %d AND post_type = 'users'", $grid_meta_id, $user_id ) );
 
-                        delete_metadata_by_mid( 'user', $postmeta_id_location_grid );
+                        if ( $postmeta_id_location_grid ) {
+                            delete_metadata_by_mid( 'user', $postmeta_id_location_grid );
+                        }
                         $wpdb->delete($wpdb->dt_location_grid_meta, [
                             'post_id' => $user_id,
+                            'post_type' => 'users',
                             'grid_meta_id' => $grid_meta_id
                         ]);
                         $wpdb->delete($wpdb->usermeta, [

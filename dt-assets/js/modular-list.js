@@ -1100,7 +1100,7 @@
                 if (field_settings.meta_fields) {
                   Object.keys(field_settings.meta_fields).forEach((key) => {
                     if (v.meta && v.meta[key]) {
-                      meta.push(v.meta[key]);
+                      meta.push(window.SHAREDFUNCTIONS.escapeHTML(v.meta[key]));
                     }
                   });
                 }

@@ -84,7 +84,7 @@ class Disciple_Tools_Activity_Log_API {
             }
         }
         if ( isset( $user->site_key ) ){
-            $args['user_caps'] = $user->site_key;
+            $args['user_caps'] = 'site_link:' . (int) Site_Link_System::get_post_id_by_site_key( $user->site_key );
         }
 
         // trim values that are too long.

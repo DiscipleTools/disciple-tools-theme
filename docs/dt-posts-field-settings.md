@@ -284,6 +284,7 @@ Most field types support these common properties:
 | `show_in_table` | int | Priority for showing in list tables (lower = higher priority) |
 | `customizable` | bool/string | Whether users can customize this field ('add_only' or boolean) |
 | `hidden` | bool | Whether to hide field from UI |
+| `readonly` | bool | Disables the input and refuses changes from users (403). Code can still set the field with `$check_permissions` set to `false` |
 | `in_create_form` | bool/array | Whether to show in creation form (true or array of types) |
 | `custom_display` | bool | Whether field has custom display logic |
 | `private` | bool | Whether field contains private data |

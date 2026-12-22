@@ -33,8 +33,8 @@ if ( $dt_current_id === $dt_dupe_id ) {
 }
 
 // Grab handles to various objects and test validity
-$dt_current_post   = DT_Posts::get_post( $post_type, $dt_current_id );
-$dt_duplicate_post = DT_Posts::get_post( $post_type, $dt_dupe_id );
+$dt_current_post   = DT_Magic_URL::remove_hidden_link_keys( DT_Posts::get_post( $post_type, $dt_current_id ) );
+$dt_duplicate_post = DT_Magic_URL::remove_hidden_link_keys( DT_Posts::get_post( $post_type, $dt_dupe_id ) );
 if ( is_wp_error( $dt_current_post ) || is_wp_error( $dt_duplicate_post ) ) {
     get_template_part( '403', null, is_wp_error( $dt_current_post ) ? $dt_current_post : $dt_duplicate_post );
     die();

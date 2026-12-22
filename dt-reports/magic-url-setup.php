@@ -5,6 +5,15 @@ class DT_Magic_URL_Setup {
     public function __construct(){
          add_filter( 'dt_details_additional_tiles', [ $this, 'dt_details_additional_tiles' ], 110, 2 );
          add_action( 'dt_details_additional_section', [ $this, 'dt_details_additional_section' ], 110, 2 );
+         add_filter( 'rest_request_after_callbacks', [ $this, 'rest_remove_hidden_link_keys' ], 10, 1 );
+    }
+
+    public function rest_remove_hidden_link_keys( $response ){
+        if ( $response instanceof WP_REST_Response ){
+            $response->set_data( DT_Magic_URL::remove_hidden_link_keys_deep( $response->get_data() ) );
+            return $response;
+        }
+        return DT_Magic_URL::remove_hidden_link_keys_deep( $response );
     }
 
     /**
@@ -47,16 +56,26 @@ class DT_Magic_URL_Setup {
         if ( $section === 'apps' ){
             $magic_link_apps = dt_get_registered_types();
             $record = DT_Posts::get_post( $post_type, get_the_ID() );
+            $can_see_link_keys = DT_Magic_URL::can_see_link_keys( (int) get_the_ID() );
+            if ( !$can_see_link_keys ){
+                $links_note = DT_Magic_URL::is_user_contact( (int) get_the_ID() )
+                    ? __( 'Only this user or an administrator can see these links.', 'disciple_tools' )
+                    : __( 'Only people who can edit this contact can see these links.', 'disciple_tools' );
+                echo '<p>' . esc_html( $links_note ) . '</p>';
+            }
             foreach ( $magic_link_apps as $app_root => $app_types ){
                 foreach ( $app_types as $app_type => $app_value ){
                     if ( $app_value['post_type'] === $post_type && isset( $app_value['show_app_tile'] ) && $app_value['show_app_tile'] === true ){
-                        $this->add_app_row( $record, $app_value );
+                        if ( $can_see_link_keys ){
+                            $this->add_app_row( $record, $app_value );
+                        }
                     } elseif ( ( isset( $record['type']['key'] ) && $record['type']['key'] === 'user' ) && isset( $app_value['post_type'] ) && ( $app_value['post_type'] === 'user' ) && current_user_can( 'manage_dt' ) ) {
 
                         // Ensure record has a corresponding user id; which has a valid key already set.
-                        $meta_key_value = get_user_option( $app_value['meta_key'], $record['corresponds_to_user'] );
-                        if ( !empty( $meta_key_value ) && isset( $record[$app_value['meta_key']] ) && $record[$app_value['meta_key']] === $meta_key_value ) {
-                            $this->add_app_row( $record, $app_value );
+                        $app_user_id = (int) ( $record['corresponds_to_user'] ?? 0 );
+                        $meta_key_value = $app_user_id ? get_user_option( $app_value['meta_key'], $app_user_id ) : '';
+                        if ( !empty( $meta_key_value ) ) {
+                            $this->add_app_row( $record, $app_value, true, $meta_key_value );
                         } else {
                             $this->add_app_row( $record, $app_value, false );
                         }
@@ -403,7 +422,7 @@ Thanks!', 'disciple_tools' );
                                     }
                                 })
                             } else {
-                                const newHash = window.sha256( Date.now() );
+                                const newHash = Array.from( window.crypto.getRandomValues( new Uint8Array( 32 ) ), b => b.toString( 16 ).padStart( 2, '0' ) ).join( '' );
                                 window.API.update_post(
                                     post_type,
                                     post_id, {[key]: newHash}
@@ -647,17 +666,23 @@ Thanks!', 'disciple_tools' );
      * @param $post
      * @param $app
      * @param $enabled
+     * @param $user_app_key string|null The key of a user app, which is stored on the user.
      * @return void
      */
-    private function add_app_row( $post, $app, $enabled = true ) {
+    private function add_app_row( $post, $app, $enabled = true, $user_app_key = null ) {
         if ( !isset( $app['meta_key'], $app['label'], $app['type'], $app['root'] ) ){
             return;
         }
 
         $app_url_base = trailingslashit( trailingslashit( site_url() ) . $app['url_base'] );
         $meta_key = $app['meta_key'];
-        if ( !is_wp_error( $post ) && isset( $post[$meta_key] ) ){
+        if ( isset( $app['post_type'] ) && $app['post_type'] === 'user' ){
+            $key = (string) $user_app_key;
+        } elseif ( !is_wp_error( $post ) && isset( $post[$meta_key] ) ){
             $key = $post[$meta_key];
+        } elseif ( Disciple_Tools_Users::is_contact_app_switched_off( (int) get_the_ID(), $meta_key ) ){
+            $key = '';
+            $enabled = false;
         } else {
             $key = dt_create_unique_key();
             update_post_meta( get_the_ID(), $meta_key, $key );
@@ -675,8 +700,9 @@ Thanks!', 'disciple_tools' );
             'ts_base' => ''
         ];
         $post_id = isset( $post['ID'] ) ? $post['ID'] : get_the_ID();
-        $sys_type = $user_id ? 'wp_user' : 'post';
-        $record_id = $user_id ? $user_id : $post_id;
+        $is_user_app = ( $app['post_type'] ?? '' ) === 'user' && $user_id;
+        $sys_type = $is_user_app ? 'wp_user' : 'post';
+        $record_id = $is_user_app ? $user_id : $post_id;
 
         // Determine if the active magic link plugin version supports expiration helpers
         $magic_link_expiration_supported = (
@@ -763,7 +789,7 @@ Thanks!', 'disciple_tools' );
             </summary>
             <div class="app-content">
                 <div class="section-app-links <?php echo esc_attr( $meta_key ); ?>">
-                    <?php if ( $app['post_type'] === 'user' ): ?>
+                    <?php if ( $app['post_type'] === 'user' || !$enabled ): ?>
                         <p><?php echo esc_html__( 'This app is not yet activated for this user. Enable the app to generate a link.', 'disciple_tools' ) ?></p>
                         <div class="app-content-header">
                             <div class="app-activation">

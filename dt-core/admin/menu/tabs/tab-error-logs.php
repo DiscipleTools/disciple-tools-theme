@@ -171,7 +171,7 @@ DESC LIMIT %d", $this->fetch_display_count() ) );
                 echo '<td>' . esc_attr( gmdate( 'Y-m-d h:i:sa', esc_attr( $log->hist_time ) ) ) . '</td>';
                 echo '<td>' . esc_attr( $log->user ) . '</td>';
                 echo '<td>' . esc_attr( $log->meta_key ) . '</td>';
-                echo '<td>' . esc_attr( $this->format_meta_value( maybe_unserialize( $log->meta_value ) ) ) . '</td>';
+                echo '<td>' . esc_attr( $this->format_meta_value( DT_Posts::unserialize_without_objects( $log->meta_value ) ) ) . '</td>';
                 echo '<td>' . esc_attr( $log->object_note ) . '</td>';
                 echo '</tr>';
             }
@@ -191,7 +191,7 @@ DESC LIMIT %d", $this->fetch_display_count() ) );
             return implode( ', ', $key_value );
         }
 
-        return $meta_value ?? '';
+        return is_scalar( $meta_value ) ? (string) $meta_value : '';
     }
 }
 

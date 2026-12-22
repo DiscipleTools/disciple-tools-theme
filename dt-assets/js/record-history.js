@@ -155,7 +155,11 @@ jQuery(document).ready(function ($) {
       // Iterate and display the latest list
       $.each(activities, function (idx, activity) {
         // Extract/Format values of interest
-        let activity_heading = window.lodash.unescape(activity['object_note']);
+        let activity_heading = window.SHAREDFUNCTIONS.escapeAndLinkText(
+          window.lodash
+            .unescape(activity['object_note'])
+            .replace(/&#0*39;/g, "'"),
+        );
         let field_label = '---';
         let revert_but_tooltip =
           window.record_history_settings.translations.revert_but_tooltip;
@@ -163,38 +167,13 @@ jQuery(document).ready(function ($) {
           .unix(parseInt(activity['hist_time']))
           .format(date_format_long);
         let owner_name = activity['name']
-          ? window.lodash.unescape(activity['name'])
+          ? window.SHAREDFUNCTIONS.escapeHTML(
+              window.lodash.unescape(activity['name']),
+            )
           : '';
         let owner_gravatar = activity['gravatar']
-          ? `<img src="${activity['gravatar']}"/>`
+          ? `<img src="${window.SHAREDFUNCTIONS.escapeHTML(activity['gravatar'])}"/>`
           : `<span class="mdi mdi-robot-confused-outline" style="font-size: 20px;"></span>`;
-
-        // Enable activity heading url links.
-        let urls = activity_heading.match(
-          /(((ftp|https?):\/\/)[\-\w@:%_\+.~#?,&\/\/=]+)/g,
-        );
-        if (urls != null) {
-          $.each(urls, function (url_idx, url) {
-            // Identify first associated link label.
-            let url_labels = activity_heading.match(/\[(.*?)\]/);
-
-            // Replace raw link with converted html link.
-            if (url_labels != null) {
-              let raw_link = url_labels[0] + '(' + url + ')';
-              activity_heading = window.lodash.replace(
-                activity_heading,
-                raw_link,
-                `<a href="${window.SHAREDFUNCTIONS.escapeHTML(url)}" target="_blank">${window.SHAREDFUNCTIONS.escapeHTML(url_labels[1])}</a>`,
-              );
-            } else {
-              activity_heading = window.lodash.replace(
-                activity_heading,
-                new RegExp(url, 'g'),
-                `<a href="${window.SHAREDFUNCTIONS.escapeHTML(url)}" target="_blank">${window.SHAREDFUNCTIONS.escapeHTML(url)}</a>`,
-              );
-            }
-          });
-        }
 
         // Convert activity heading epoch timestamps to readable dates.
         if (['date', 'datetime'].includes(activity['field_type'])) {

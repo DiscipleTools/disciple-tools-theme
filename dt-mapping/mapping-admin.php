@@ -183,9 +183,33 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             DT_Mapping_Module::instance()->drilldown_script();
         }
 
+        /**
+         * Whether the current user may change the location grid itself. A grid shared by all sites of a network belongs to
+         * the network administrators.
+         */
+        public static function can_change_grid(): bool {
+            return !apply_filters( 'dt_using_multisite_location_grid_table', false ) || is_super_admin();
+        }
+
+        /**
+         * Whether the current user may change a location: any location of the site's own grid, or on a shared grid the
+         * locations this site added. The name is compared because the ID of a deleted location is used again.
+         */
+        public static function can_change_location( $grid_id ): bool {
+            if ( self::can_change_grid() ) {
+                return true;
+            }
+            global $wpdb;
+            $added_name = get_option( 'dt_added_shared_locations', [] )[ (int) $grid_id ] ?? null;
+            return $added_name !== null && $added_name === $wpdb->get_var( $wpdb->prepare( "SELECT name FROM $wpdb->dt_location_grid WHERE grid_id = %d", $grid_id ) );
+        }
+
         public function process_rest_edits( $params ) {
             if ( isset( $params['key'] ) && isset( $params['grid_id'] ) ) {
                 $grid_id = (int) sanitize_key( wp_unslash( $params['grid_id'] ) );
+                if ( $params['key'] !== 'sub_location' && !self::can_change_location( $grid_id ) ) {
+                    return new WP_Error( __METHOD__, 'Only network administrators can change locations shared by all sites.', [ 'status' => 403 ] );
+                }
                 $value = false;
                 if ( isset( $params['value'] ) ) {
                     $value = sanitize_text_field( wp_unslash( $params['value'] ) );
@@ -304,6 +328,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                         $latitude = !empty( $params['value']['latitude'] ) ? sanitize_text_field( wp_unslash( $params['value']['latitude'] ) ) : null;
 
                         $custom_grid_id = $this->add_sublocation_under_location_grid( $grid_id, $name, $population, $longitude, $latitude );
+                        if ( !is_wp_error( $custom_grid_id ) && apply_filters( 'dt_using_multisite_location_grid_table', false ) ) {
+                            $added = get_option( 'dt_added_shared_locations', [] );
+                            $added[ (int) $custom_grid_id ] = $name;
+                            update_option( 'dt_added_shared_locations', $added );
+                        }
 
                         return [
                                 'name' => $name,
@@ -1182,7 +1211,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         public function box_levels() {
             global $wpdb;
             $location_grid_count = $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->dt_location_grid" );
-            $disabled = $location_grid_count > 386000;
+            $disabled = $location_grid_count > self::FULL_GRID_MIN_COUNT;
 
             ?>
             <!-- Box -->
@@ -1199,8 +1228,10 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                         <hr>
                       <?php if ( $disabled ) : ?>
                           <p><strong>All lower levels are already installed</strong></p>
+                      <?php elseif ( !self::can_change_grid() ) : ?>
+                          <p><strong>This location grid is shared by all sites. Only network administrators can install more levels.</strong></p>
                       <?php else : ?>
-                        <p><a class="button" id="upgrade_button" href="<?php echo esc_url( trailingslashit( admin_url() ) ) ?>admin.php?page=<?php echo esc_attr( $this->token ) ?>&tab=levels&loop=true" disabled="true">Upgrade Away!</a></p>
+                        <p><a class="button" id="upgrade_button" href="<?php echo esc_url( trailingslashit( admin_url() ) ) ?>admin.php?page=<?php echo esc_attr( $this->token ) ?>&tab=levels&loop=true&start_nonce=<?php echo esc_attr( wp_create_nonce( 'dt_levels_upgrade' ) ) ?>" disabled="true">Upgrade Away!</a></p>
                         <p id="show_message">LEAVE THIS PAGE OPEN UNTIL YOU SEE "FINISHED"</p>
                       <?php endif; ?>
                     </th>
@@ -1209,18 +1240,13 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 <tbody>
                 <?php
                 /* disable button */
-                if ( ! isset( $_GET['loop'] ) ) {
-                    ?>
-                    <script>
-                        jQuery(document).ready(function(){
-                            jQuery('#upgrade_button').removeAttr('disabled')
-                            jQuery('#show_message').hide()
-                        })
-                    </script>
-                    <?php
+                $is_starting = isset( $_GET['loop'], $_GET['start_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['start_nonce'] ) ), 'dt_levels_upgrade' );
+                $is_running = isset( $_GET['loop'], $_GET['step'], $_GET['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), 'loop' . get_current_user_id() );
+                if ( !$is_starting && !$is_running ) {
+                    $this->stop_waiting();
                 }
                 /* Start loop & add spinner */
-                if ( isset( $_GET['loop'] ) && ! isset( $_GET['step'] ) ) {
+                if ( isset( $_GET['loop'], $_GET['start_nonce'] ) && ! isset( $_GET['step'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['start_nonce'] ) ), 'dt_levels_upgrade' ) ) {
                     ?>
                     <tr>
                         <td><img src="<?php echo esc_url( get_theme_file_uri() ) ?>/spinner.svg" width="30px" alt="spinner" /></td>
@@ -1249,12 +1275,17 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         }
 
         public function run_loop( $step ){
+            if ( !self::can_change_grid() ) {
+                echo esc_html( 'Only network administrators can change locations shared by all sites.' );
+                $this->stop_waiting();
+                return;
+            }
             $func = 'process_step_' . $step;
             $result = false;
             if ( method_exists( $this, $func ) ){
                 $result = $this->$func();
             }
-            if ( $result ) {
+            if ( $result && !is_wp_error( $result ) ) {
                 ?>
                 <?php foreach ( $this->steps as $index => $label ) :
                     if ( $index <= $step ) : ?>
@@ -1279,8 +1310,20 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 ?>
                 Ooops. Error found. Step <?php echo esc_html( $step ); ?><br>
                 <?php
-                print_r( $result );
+                echo esc_html( is_wp_error( $result ) ? $result->get_error_message() : '' );
+                $this->stop_waiting();
             }
+        }
+
+        private function stop_waiting(){
+            ?>
+            <script>
+                jQuery(document).ready(function(){
+                    jQuery('#upgrade_button').removeAttr('disabled')
+                    jQuery('#show_message').hide()
+                })
+            </script>
+            <?php
         }
         public $steps = [
             '', // 0
@@ -1365,6 +1408,9 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
 
             return true;
         }
+        // The full location grid has a few more standard locations than this.
+        const FULL_GRID_MIN_COUNT = 386000;
+
         public function retrieve_grid_file( $file_name ) {
             $dir = wp_upload_dir();
             $mirror_source = dt_get_theme_data_url();
@@ -1423,13 +1469,17 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 curl_close( $ch_start );
 
                 $zip = new ZipArchive();
-                if ( $zip->open( $local_zip_path ) != 'true' )
-                {
+                if ( $zip->open( $local_zip_path ) === true ) {
+                    $zip->extractTo( $local_download_dir_path );
+                    $expected = $zip->statName( $file_name . '.tsv' );
+                    $zip->close();
+                    // some PHP versions don't report damaged data
+                    if ( file_exists( $local_unzipped_path ) && ( !$expected || hash_file( 'crc32b', $local_unzipped_path ) !== sprintf( '%08x', $expected['crc'] & 0xffffffff ) ) ) {
+                        unlink( $local_unzipped_path );
+                    }
+                } else {
                     error_log( 'Error :- Unable to open the Zip File' );
                 }
-
-                $zip->extractTo( $local_download_dir_path );
-                $zip->close();
             }
 
             // pass 2
@@ -1453,14 +1503,19 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                     error_log( 'Error :- '.curl_error( $ch_start ) );
                 }
                 curl_close( $ch_start );
+                fclose( $zip_resource );
+                if ( !$page ) {
+                    // an interrupted download leaves part of the file
+                    unlink( $local_unzipped_path );
+                    return new WP_Error( __METHOD__, 'Failed to download ' . $file_name );
+                }
             }
 
-            if ( $local_unzipped_path ) {
-                return $local_unzipped_path;
-            } else {
-                echo 'Error in step 2';
-                die();
+            clearstatcache();
+            if ( !file_exists( $local_unzipped_path ) || filesize( $local_unzipped_path ) === 0 ) {
+                return new WP_Error( __METHOD__, 'Failed to download ' . $file_name );
             }
+            return $local_unzipped_path;
         }
         public function process_step_2() {
             dt_write_log( __METHOD__ );
@@ -1517,22 +1572,61 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         public function process_step_15() {
             dt_write_log( __METHOD__ );
             global $wpdb;
-            $wpdb->query("
+            // the step can run again after an interruption
+            $wpdb->query( "DELETE FROM {$wpdb->prefix}dt_location_grid_upgrade WHERE grid_id >= 1000000000" );
+            $copied = $wpdb->query("
                 INSERT INTO {$wpdb->prefix}dt_location_grid_upgrade
                 SELECT * FROM $wpdb->dt_location_grid WHERE grid_id >= 1000000000
             ");
+            if ( $copied === false && $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->dt_location_grid ) ) ) ) {
+                return new WP_Error( __METHOD__, 'Failed to copy the custom locations' );
+            }
+            // keep the names and populations an admin changed on standard locations
+            $names = $wpdb->query( "
+                UPDATE {$wpdb->prefix}dt_location_grid_upgrade s
+                INNER JOIN $wpdb->dt_location_grid l ON l.grid_id = s.grid_id
+                SET s.alt_name = l.alt_name, s.alt_name_changed = l.alt_name_changed
+                WHERE s.grid_id < 1000000000 AND l.alt_name IS NOT NULL AND BINARY l.alt_name <> BINARY l.name
+            " );
+            $populations = $wpdb->query( "
+                UPDATE {$wpdb->prefix}dt_location_grid_upgrade s
+                INNER JOIN $wpdb->dt_location_grid l ON l.grid_id = s.grid_id
+                SET s.alt_population = l.alt_population
+                WHERE s.grid_id < 1000000000 AND l.alt_population IS NOT NULL AND l.alt_population <> l.population
+            " );
+            if ( $copied !== false && ( $names === false || $populations === false ) ) {
+                return new WP_Error( __METHOD__, 'Failed to copy the edited names and populations' );
+            }
 
             return true;
         }
         public function process_step_16() {
             dt_write_log( __METHOD__ );
             global $wpdb;
-            $wpdb->query("
-                DROP TABLE IF EXISTS `$wpdb->dt_location_grid`
-            ");
-            $wpdb->query("
-                RENAME TABLE `{$wpdb->prefix}dt_location_grid_upgrade` TO `$wpdb->dt_location_grid`;
-            ");
+            $new_table = $wpdb->prefix . 'dt_location_grid_upgrade';
+            $old_table = $wpdb->prefix . 'dt_location_grid_old';
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $has_new_table = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $new_table ) ) );
+            if ( !$has_new_table && (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$wpdb->dt_location_grid` WHERE grid_id < 1000000000" ) > self::FULL_GRID_MIN_COUNT ){
+                // the swap ran already
+                return true;
+            }
+            $new_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table`" );
+            $new_standard_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table` WHERE grid_id < 1000000000" );
+            $live_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$wpdb->dt_location_grid`" );
+            if ( $new_standard_count <= self::FULL_GRID_MIN_COUNT || $new_count < $live_count ){
+                return new WP_Error( __METHOD__, 'The new location grid is incomplete, so the current one was not replaced.' );
+            }
+            $has_live_table = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->dt_location_grid ) ) );
+            // both renames happen together, so there is always a live table
+            $wpdb->query( "DROP TABLE IF EXISTS `$old_table`" );
+            $rename_live = $has_live_table ? "`$wpdb->dt_location_grid` TO `$old_table`," : '';
+            $renamed = $wpdb->query( "RENAME TABLE $rename_live `$new_table` TO `$wpdb->dt_location_grid`" );
+            if ( $renamed === false ){
+                return new WP_Error( __METHOD__, 'The location grid could not be replaced.' );
+            }
+            $wpdb->query( "DROP TABLE IF EXISTS `$old_table`" );
+            // phpcs:enable
             $wpdb->query( "UPDATE $wpdb->dt_location_grid SET level = '0' WHERE level is NULL AND level_name = 'admin0'" );
             return true;
         }
@@ -1558,7 +1652,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
 
         public function install_upgrade_db_file( $file ) {
             global $wpdb;
+            if ( is_wp_error( $file ) ) {
+                return $file;
+            }
             $fp = fopen( $file, 'r' );
+            $row_count = 0;
 
             $query = "INSERT IGNORE INTO `{$wpdb->prefix}dt_location_grid_upgrade` VALUES ";
 
@@ -1572,6 +1670,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 $data_sql = $this->dt_array_to_sql( $data );
 
                 if ( isset( $data[24] ) ) {
+                    $row_count++;
                     $query .= " ( $data_sql ), ";
                 }
                 if ( $count === 500 ) {
@@ -1593,6 +1692,9 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 if ( $result === false ) {
                     return new WP_Error( __METHOD__, 'Failed query 2', [ 'error', $result ] );
                 }
+            }
+            if ( $row_count === 0 ) {
+                return new WP_Error( __METHOD__, 'No locations found in the downloaded file' );
             }
 
             return true;
@@ -2812,7 +2914,9 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             global $wpdb;
             // drop tables
             $wpdb->dt_location_grid = apply_filters( 'dt_location_grid_table', $wpdb->prefix . 'dt_location_grid' );
-            $wpdb->query( "DROP TABLE IF EXISTS $wpdb->dt_location_grid" );
+            if ( self::can_change_grid() ) {
+                $wpdb->query( "DROP TABLE IF EXISTS $wpdb->dt_location_grid" );
+            }
 
             // delete
             delete_option( 'dt_mapping_module_migration_lock' );
@@ -3040,7 +3144,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                     meta_key = 'location_grid',
                     meta_value = %s,
                     field_type = 'location'
-                WHERE meta_key = 'contacts_to_locations' OR meta_key = 'groups_to_locations'
+                WHERE ( meta_key = 'contacts_to_locations' OR meta_key = 'groups_to_locations' )
                 AND meta_value = %s
                 ",
                 $location_grid_id,

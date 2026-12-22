@@ -163,6 +163,11 @@ class DT_Login_Endpoints {
         }
 
         $user = get_userdata( $user_id );
+        if ( $user ) {
+            $user = clone $user;
+            $user->data = clone $user->data;
+            unset( $user->data->user_pass, $user->data->user_activation_key );
+        }
         return $user;
     }
 

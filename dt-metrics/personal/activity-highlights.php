@@ -188,7 +188,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         return [
             'field_label' => $post_settings['label_plural'] ?? $post_type,
             'count' => $records_created,
-            'label' => sprintf( esc_html__( '%1$d %2$s created', 'disciple_tools' ), $records_created, $records_created === 1 ? $post_settings['label_singular'] : $post_settings['label_plural'] ),
+            'label' => sprintf( __( '%1$d %2$s created', 'disciple_tools' ), $records_created, $records_created === 1 ? $post_settings['label_singular'] : $post_settings['label_plural'] ),
         ];
     }
 
@@ -341,7 +341,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
 
         // phpcs:disable WordPress.DB.PreparedSQL
         $sql = $wpdb->prepare( "
-            SELECT
+            SELECT DISTINCT
                 a1.meta_value as baptism_date, p.ID, p.post_title as contact
             FROM (
                 SELECT
@@ -351,25 +351,19 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 WHERE
                     meta_key = 'baptism_date'
             ) as a1
-            JOIN (
-                SELECT
-                    *
-                FROM
-                    $wpdb->dt_activity_log
-                WHERE
-                    meta_key = 'baptizer_to_baptized'
-            ) as a2
             $postmeta_join_sql
             JOIN
                 $wpdb->posts as p
             ON
                 a1.object_id = p.ID
+            JOIN
+                $wpdb->p2p as p2p
+            ON
+                p2p.p2p_type = 'baptizer_to_baptized' AND p2p.p2p_from = p.ID
             WHERE
                 a1.action = 'field_update'
             AND
-                a1.object_id = a2.meta_value
-            AND
-                a2.object_id = %d
+                p2p.p2p_to = %d
             AND 1=1 "
                             . ( $from ? ' AND a1.meta_value >= %s ' : '' )
                             . ( $to ? ' AND a1.meta_value <= %s ' : '' )
@@ -381,7 +375,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         $rows = $wpdb->get_results( $sql, ARRAY_A );
         // phpcs:enable
 
-        return $rows;
+        return self::filter_viewable( $rows, [ 'ID' ] );
     }
 
     private static function get_baptisms_by_others( $from, $to ) {
@@ -404,7 +398,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 a2.object_id as from_id,
                 p.post_title as to_name,
                 p.ID as to_id,
-                a2.field_type as connection_direction,
+                IF( a2.field_type IN ( 'connection to', 'connection from' ), a2.field_type, a2.object_note ) as connection_direction,
                 a2.action
             FROM (
                 SELECT
@@ -435,6 +429,8 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
             AND
                 a1.object_id = a2.meta_value
             AND
+                ( a2.field_type = 'connection to' OR a2.object_note = 'connection to' )
+            AND
                 a2.object_id != %d
             AND 1=1 "
                             . ( $from ? ' AND a1.meta_value >= %s ' : '' )
@@ -447,7 +443,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         $rows = $wpdb->get_results( $sql, ARRAY_A );
         // phpcs:enable
 
-        return $rows;
+        return self::filter_viewable( $rows, [ 'to_id' ] );
     }
 
     private static function get_comments_posted( $from, $to ) {
@@ -470,6 +466,8 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 c.comment_post_ID = p.ID
             WHERE
                 user_id = %d
+            AND
+                c.comment_approved IN ( '0', '1' )
             AND 1=1 "
                             . ( $from ? ' AND comment_date >= %s ' : '' )
                             . ( $to ? ' AND comment_date <= %s ' : '' )
@@ -481,11 +479,39 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         $rows = $wpdb->get_results( $sql, ARRAY_A );
         // phpcs:enable
 
-        foreach ( $rows ?? [] as &$comment ){
+        $rows = $rows ?? [];
+        foreach ( $rows as &$comment ){
             $comment['comment_content'] = wp_kses( $comment['comment_content'], DT_Posts::$allowable_comment_tags );
         }
+        unset( $comment );
 
-        return $rows;
+        return self::filter_viewable( $rows, [ 'ID' ] );
+    }
+
+    /**
+     * Keep only rows whose records the current user can view.
+     *
+     * @param array|null $rows
+     * @param string[] $id_columns
+     * @return array
+     */
+    private static function filter_viewable( $rows, array $id_columns ): array {
+        $can_view = [];
+        foreach ( $id_columns as $column ){
+            _prime_post_caches( array_unique( array_map( 'intval', array_column( $rows ?? [], $column ) ) ), false );
+        }
+        return array_values( array_filter( $rows ?? [], function ( $row ) use ( $id_columns, &$can_view ){
+            foreach ( $id_columns as $column ){
+                $id = (int) $row[$column];
+                if ( !isset( $can_view[$id] ) ){
+                    $can_view[$id] = DT_Posts::can_view( $row['post_type'] ?? 'contacts', $id );
+                }
+                if ( !$can_view[$id] ){
+                    return false;
+                }
+            }
+            return true;
+        } ) );
     }
 
     private static function get_comments_liked( $from, $to ) {
@@ -514,6 +540,8 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 cm.meta_value = %d
             AND
                 cm.meta_key REGEXP '^reaction_'
+            AND
+                c.comment_approved IN ( '0', '1' )
             AND 1=1 "
                             . ( $from ? ' AND comment_date >= %s ' : '' )
                             . ( $to ? ' AND comment_date <= %s ' : '' )
@@ -522,7 +550,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
             LIMIT 1000
             ', $prepare_args);
 
-        $rows = $wpdb->get_results( $sql, ARRAY_A );
+        $rows = self::filter_viewable( $wpdb->get_results( $sql, ARRAY_A ), [ 'ID' ] );
         // phpcs:enable
 
         $reaction_options = apply_filters( 'dt_comments_reaction_options', dt_get_site_custom_lists( 'comment_reaction_options' ) );
@@ -545,7 +573,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                         : [ $reaction ],
                 ], $row);
 
-                $comments['comment_content'] = wp_kses( $comments['comment_content'] ?? '', DT_Posts::$allowable_comment_tags );
+                $comments[$comment_id]['comment_content'] = wp_kses( $row['comment_content'], DT_Posts::$allowable_comment_tags );
             }
         }
 

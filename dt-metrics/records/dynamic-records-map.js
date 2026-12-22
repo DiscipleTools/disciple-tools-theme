@@ -54,11 +54,7 @@ jQuery(document).ready(function ($) {
       let max =
         mapbox_library_api.current_map_type === 'points' &&
         data.response.features.length > 500000;
-      if (
-        !max &&
-        query.response.features.length > 0 &&
-        query.response.features.length === limit
-      ) {
+      if (!max && query.has_more) {
         return mapbox_library_api.recursive_load(
           body,
           data,
@@ -1425,7 +1421,7 @@ jQuery(document).ready(function ($) {
               $.each(field_default, function (key, option) {
                 option_html += `
                 <label>
-                  <input type="checkbox" value="${key}" class="add-records-div-content-post-type-field-values-checkbox" />
+                  <input type="checkbox" value="${window.lodash.escape(key)}" class="add-records-div-content-post-type-field-values-checkbox" />
                   ${window.lodash.escape(option['label'] || option)}
                 </label>`;
               });

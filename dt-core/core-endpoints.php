@@ -104,6 +104,9 @@ class Disciple_Tools_Core_Endpoints {
         if ( !is_user_logged_in() ) {
             return new WP_Error( __FUNCTION__, 'You must be logged in', [ 'status' => 401 ] );
         }
+        if ( !is_string( $params['action'] ) || !preg_match( '/^[\x20-\x7E]+$/', $params['action'] ) || strtolower( trim( $params['action'] ) ) === 'error_log' ) {
+            return new WP_Error( 'activity_param_error', 'Invalid action', [ 'status' => 400 ] );
+        }
 
         // Validate user isn't trying to log activity for a different user
         $user = wp_get_current_user();

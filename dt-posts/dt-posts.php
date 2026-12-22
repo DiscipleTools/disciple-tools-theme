@@ -52,6 +52,119 @@ class DT_Posts extends Disciple_Tools_Posts {
      */
 
     /**
+     * Whether the current user may link contacts to users.
+     */
+    public static function can_link_users(): bool {
+        return current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
+    }
+
+    /**
+     * Refuse fields the current user may not set, even on a record they can update. Code that saves with permission
+     * checks off skips this.
+     *
+     * @param string $post_type
+     * @param array $fields
+     * @param int $post_id 0 for a new record
+     *
+     * @return true|WP_Error
+     */
+    public static function check_restricted_fields( string $post_type, array $fields, int $post_id = 0 ){
+        $sets_user_link = array_key_exists( 'corresponds_to_user', $fields ) || array_key_exists( 'corresponds_to_user_name', $fields );
+        if ( $post_type === 'contacts' && $sets_user_link && !self::can_link_users() ){
+            return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
+        }
+
+        $link_keys = array_filter( array_keys( $fields ), function ( $field_key ) use ( $post_type ){
+            return DT_Magic_URL::is_link_key_field( $post_type, $field_key );
+        } );
+        if ( !empty( $link_keys ) && $post_id && !DT_Magic_URL::can_see_link_keys( $post_id ) ){
+            return new WP_Error( __FUNCTION__, 'You do not have permission to change the app links of this user', [ 'status' => 403 ] );
+        }
+
+        $field_settings = self::get_post_field_settings( $post_type );
+        $readonly_fields = array_filter( array_keys( $fields ), function ( $field_key ) use ( $field_settings ){
+            return !empty( $field_settings[$field_key]['readonly'] );
+        } );
+        if ( !empty( $readonly_fields ) ){
+            return new WP_Error( __FUNCTION__, 'These fields are read only: ' . implode( ', ', $readonly_fields ), [ 'status' => 403 ] );
+        }
+
+        // Files are added by the upload endpoint. A key from elsewhere would give access to another record's file.
+        foreach ( $fields as $field_key => $value ){
+            if ( in_array( $field_settings[$field_key]['type'] ?? '', [ 'file_upload', 'image' ], true ) ){
+                $stored_keys = $post_id ? array_filter( self::get_storage_keys( get_post_meta( $post_id, $field_key, true ) ) ) : [];
+                if ( !empty( array_diff( self::get_storage_keys( $value ), $stored_keys ) ) ){
+                    return new WP_Error( __FUNCTION__, "Files can only be added to $field_key by uploading them", [ 'status' => 403 ] );
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * All storage keys in the value of a file or image field: a key, or a list of keys and of files with their keys.
+     * Every entry counts, whatever its index, because the value is stored as sent. An entry whose key can't be read gives ''.
+     */
+    private static function get_storage_keys( $value ): array {
+        if ( !is_array( $value ) ){
+            return is_scalar( $value ) && !in_array( $value, [ '', false ], true ) ? [ (string) $value ] : [];
+        }
+        $keys = [];
+        foreach ( $value as $file ){
+            $file_keys = is_array( $file ) ? array_intersect_key( $file, array_flip( [ 'key', 'thumbnail_key', 'large_thumbnail_key', 'value' ] ) ) : [ $file ];
+            foreach ( $file_keys ?: [ [] ] as $key ){
+                if ( $key !== '' && $key !== null ){
+                    $keys[] = is_scalar( $key ) ? (string) $key : '';
+                }
+            }
+        }
+        return $keys;
+    }
+
+    /**
+     * Drop the URLs from file fields before saving. They are generated from the storage key when a record is shown.
+     */
+    private static function remove_file_urls( string $post_type, array $fields ): array {
+        $field_settings = self::get_post_field_settings( $post_type );
+        foreach ( $fields as $field_key => $files ){
+            if ( ( $field_settings[$field_key]['type'] ?? '' ) === 'file_upload' && is_array( $files ) ){
+                $fields[$field_key] = array_map( function ( $file ){
+                    return is_array( $file ) ? array_diff_key( $file, array_flip( [ 'url', 'thumbnail_url', 'large_thumbnail_url' ] ) ) : $file;
+                }, $files );
+            }
+        }
+        return $fields;
+    }
+
+    /**
+     * Comment meta from a request, without the storage keys that only the upload endpoint may set and the reactions that
+     * only their own endpoint may set. The database ignores case, accents and invisible characters in names.
+     */
+    public static function remove_comment_storage_keys( $comment_meta ): array {
+        if ( !is_array( $comment_meta ) ){
+            return [];
+        }
+        return array_filter( $comment_meta, function ( $key ){
+            $key = strtolower( (string) $key );
+            return preg_match( '/^[a-z0-9_-]+$/D', $key ) && strpos( $key, 'reaction' ) !== 0
+                && !in_array( $key, array_map( 'strtolower', self::get_comment_storage_meta_keys() ), true );
+        }, ARRAY_FILTER_USE_KEY );
+    }
+
+    /**
+     * Whether the storage endpoints may change this field: a file or image field that isn't readonly.
+     *
+     * @return true|WP_Error
+     */
+    public static function check_storage_field( string $post_type, string $field_key ){
+        $field = self::get_post_field_settings( $post_type )[$field_key] ?? [];
+        if ( !in_array( $field['type'] ?? '', [ 'file_upload', 'image' ], true ) || !empty( $field['readonly'] ) ){
+            return new WP_Error( __FUNCTION__, "Files can't be changed on $field_key", [ 'status' => 403 ] );
+        }
+        return true;
+    }
+
+    /**
      * Create a post
      * For fields format See https://github.com/DiscipleTools/disciple-tools-theme/wiki/Contact-Fields-Format
      *
@@ -68,6 +181,11 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( $check_permissions && !self::can_create( $post_type ) ){
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
         }
+        $restricted = $check_permissions ? self::check_restricted_fields( $post_type, $fields ) : true;
+        if ( is_wp_error( $restricted ) ){
+            return $restricted;
+        }
+        $fields = self::remove_file_urls( $post_type, $fields );
         $initial_fields = $fields;
         $post_settings = self::get_post_settings( $post_type );
 
@@ -418,6 +536,14 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( $check_permissions && !self::can_update( $post_type, $post_id ) ){
             return new WP_Error( __FUNCTION__, "You do not have permission to update $post_type with ID $post_id", [ 'status' => 403 ] );
         }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
+        }
+        $restricted = $check_permissions ? self::check_restricted_fields( $post_type, $fields, $post_id ) : true;
+        if ( is_wp_error( $restricted ) ){
+            return $restricted;
+        }
+        $fields = self::remove_file_urls( $post_type, $fields );
         //check to see if we want to update this record.
         $continue = apply_filters( 'dt_update_post_check_proceed', true, $fields, $post_type );
         if ( is_wp_error( $continue ) ){
@@ -631,6 +757,9 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( $check_permissions && !self::can_view( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, "No permissions to read $post_type with ID $post_id", [ 'status' => 403 ] );
         }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
+        }
         //warning about calling get_post() too soon
         if ( defined( 'WP_DEBUG' ) && WP_DEBUG ){
             $post_types = self::get_post_types();
@@ -732,7 +861,16 @@ class DT_Posts extends Disciple_Tools_Posts {
             unset( $search_and_filter_query['fields_to_return'] );
         }
         if ( isset( $search_and_filter_query['dt_recent'] ) ){
+            if ( $check_permissions && !self::can_access( $post_type ) ){
+                return new WP_Error( __FUNCTION__, 'You do not have access to these', [ 'status' => 403 ] );
+            }
             $data = self::get_recently_viewed_posts( $post_type );
+            if ( $check_permissions ){
+                $data['posts'] = array_values( array_filter( $data['posts'], function ( $post ) use ( $post_type ) {
+                    return self::can_view( $post_type, (int) $post->ID );
+                } ) );
+                $data['total'] = count( $data['posts'] );
+            }
         } else {
             $data = self::search_viewable_post( $post_type, $search_and_filter_query, $check_permissions );
         }
@@ -869,6 +1007,9 @@ class DT_Posts extends Disciple_Tools_Posts {
             return new WP_Error( __FUNCTION__, "$post_type settings not yet loaded", [ 'status' => 400 ] );
         }
         $post_fields = $post_settings['fields'];
+        if ( !isset( $post_fields[$field_key]['type'] ) || $post_fields[$field_key]['type'] === 'hash' || DT_Magic_URL::is_link_key( $field_key ) ){
+            return new WP_Error( __FUNCTION__, 'Invalid field id detected', [ 'status' => 400 ] );
+        }
 
         if ( isset( $query['text'] ) ){
             unset( $query['text'] );
@@ -1134,6 +1275,9 @@ class DT_Posts extends Disciple_Tools_Posts {
                     }
                 }
             }
+            $posts = array_values( array_filter( $posts, function ( $post ) use ( $post_type ){
+                return self::can_connect_to( $post_type, (int) $post->ID );
+            } ) );
             if ( !empty( $posts ) && sizeof( $posts ) > 2 ){
                 $send_quick_results = true;
             }
@@ -1336,6 +1480,9 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( $check_permissions && !self::can_update( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
         }
+        if ( get_post_type( $post_id ) !== $post_type ){
+            return new WP_Error( __FUNCTION__, "No $post_type with ID $post_id", [ 'status' => 404 ] );
+        }
 
         // If present, ensure specified date format is correct
         if ( ! empty( $args['comment_date'] ) && ! dt_validate_date( $args['comment_date'] ) ) {
@@ -1456,6 +1603,11 @@ class DT_Posts extends Disciple_Tools_Posts {
     public static function toggle_post_comment_reaction( string $post_type, int $post_id, int $comment_id, string $reaction ){
         if ( !self::can_update( $post_type, $post_id ) ) {
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
+        }
+        $comment = get_comment( $comment_id );
+        if ( !$comment || (int) $comment->comment_post_ID !== $post_id || strpos( $reaction, 'reaction_' ) !== 0
+            || in_array( $comment->comment_approved, [ 'trash', 'spam' ], true ) ){
+            return new WP_Error( __FUNCTION__, 'Comment or reaction not found', [ 'status' => 404 ] );
         }
         $user_id = get_current_user_id();
         // If the reaction exists for this user, then delete it
@@ -1675,6 +1827,11 @@ class DT_Posts extends Disciple_Tools_Posts {
                         $a->name = $user->display_name;
                         $a->gravatar = get_avatar_url( $user->ID, [ 'size' => '16', 'scheme' => 'https' ] );
                     }
+                } else if ( isset( $a->user_caps ) && strpos( $a->user_caps, 'site_link:' ) === 0 ){
+                    $site_link_id = (int) substr( $a->user_caps, strlen( 'site_link:' ) );
+                    if ( $site_link_id && get_post_type( $site_link_id ) === 'site_link_system' ){
+                        $a->name = get_the_title( $site_link_id );
+                    }
                 } else if ( isset( $a->user_caps ) && strlen( $a->user_caps ) === 32 ){
                     //get site-link name
                     $site_link = Site_Link_System::get_post_id_by_site_key( $a->user_caps );
@@ -1779,6 +1936,7 @@ class DT_Posts extends Disciple_Tools_Posts {
         // Format activity message
         $post_settings = self::get_post_settings( $post_type );
         foreach ( $activities as &$activity ) {
+            self::redact_activity_site_key( $activity );
             $activity->object_note_raw = $activity->object_note;
             $activity->object_note = sanitize_text_field( self::format_activity_message( $activity, $post_settings ) );
         }
@@ -1797,6 +1955,15 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
 
         return $activities;
+    }
+
+    private static function redact_activity_site_key( $activity ) {
+        if ( !empty( $activity->user_caps ) ){
+            $site_link_id = Site_Link_System::get_post_id_by_site_key( $activity->user_caps );
+            if ( $site_link_id || preg_match( '/^[a-f0-9]{32}$/', $activity->user_caps ) ){
+                $activity->user_caps = 'site_link:' . (int) $site_link_id;
+            }
+        }
     }
 
     public static function revert_post_activity_history( string $post_type, int $post_id, array $args = [] ){
@@ -2227,6 +2394,18 @@ class DT_Posts extends Disciple_Tools_Posts {
             return [];
         }
 
+        // The revert saves with permission checks off, so leave out what the user may not change.
+        $post_settings = self::get_post_settings( $post_type );
+        foreach ( $post_updates as $field_key => $value ){
+            if ( is_wp_error( self::check_restricted_fields( $post_type, [ $field_key => $value ], $post_id ) ) ){
+                unset( $post_updates[$field_key] );
+            } elseif ( in_array( $field_key, $post_settings['connection_types'], true ) && isset( $value['values'] ) ){
+                $post_updates[$field_key]['values'] = array_values( array_filter( $value['values'], function ( $connection ) use ( $post_settings, $field_key, $post ){
+                    return !is_wp_error( self::check_new_connection_permissions( $post_settings, [ $field_key => [ 'values' => [ $connection ] ] ], $post ) );
+                } ) );
+            }
+        }
+
         // Ensure revert activity carried out by Revert Bot, with sufficient permissions.
         $current_user_id = get_current_user_id();
         wp_set_current_user( 0 );
@@ -2275,6 +2454,7 @@ class DT_Posts extends Disciple_Tools_Posts {
             $activity_id
         ) );
         foreach ( $activity as $a ) {
+            self::redact_activity_site_key( $a );
             $a->object_note = self::format_activity_message( $a, $post_settings );
             if ( isset( $a->user_id ) && $a->user_id > 0 ) {
                 $user = get_user_by( 'id', $a->user_id );
@@ -2822,7 +3002,7 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
 
         $existing_post = self::get_post( $post_type, $post_id, false, false );
-        if ( ! $existing_post ) {
+        if ( ! $existing_post || is_wp_error( $existing_post ) ) {
             return new WP_Error( __FUNCTION__, 'post does not exist', [ 'status' => 404 ] );
         }
 

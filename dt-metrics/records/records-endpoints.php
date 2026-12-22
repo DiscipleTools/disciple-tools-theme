@@ -94,12 +94,12 @@ class Disciple_Tools_Metrics_Records_Endpoints
     public function get_posts_by_field_in_date_range( WP_REST_Request $request ){
         $params = $request->get_params();
         if ( isset( $params['post_type'], $params['field'] ) ){
-            return DT_Counter_Post_Stats::get_posts_by_field_in_date_range( $params['post_type'], $params['field'], [
+            return $this->remove_hidden_contacts( DT_Counter_Post_Stats::get_posts_by_field_in_date_range( $params['post_type'], $params['field'], [
                 'key' => $params['key'] ?? null,
                 'start' => $params['ts_start'] ?? 0,
                 'end' => $params['ts_end'] ?? time(),
                 'limit' => $params['limit'] ?? 100,
-            ] );
+            ] ) );
         }
 
         return [];
@@ -113,15 +113,29 @@ class Disciple_Tools_Metrics_Records_Endpoints
     public function get_posts_by_field_in_date_range_changes( WP_REST_Request $request ){
         $params = $request->get_params();
         if ( isset( $params['post_type'], $params['field'] ) ){
-            return DT_Counter_Post_Stats::get_posts_by_field_in_date_range_changes( $params['post_type'], $params['field'], [
+            return $this->remove_hidden_contacts( DT_Counter_Post_Stats::get_posts_by_field_in_date_range_changes( $params['post_type'], $params['field'], [
                 'key' => $params['key'] ?? null,
                 'start' => $params['ts_start'] ?? 0,
                 'end' => $params['ts_end'] ?? time(),
                 'limit' => $params['limit'] ?? 100,
-            ] );
+            ] ) );
         }
 
         return [];
+    }
+
+    /**
+     * Leave out private contacts the viewer cannot view. Totals still count them.
+     */
+    private function remove_hidden_contacts( $result ){
+        if ( empty( $result['data'] ) || !is_array( $result['data'] ) ){
+            return $result;
+        }
+        $hidden_ids = DT_Posts::get_hidden_private_contact_ids( array_column( $result['data'], 'id' ) );
+        $result['data'] = array_values( array_filter( $result['data'], function ( $row ) use ( $hidden_ids ){
+            return !in_array( (int) ( ( (array) $row )['id'] ?? 0 ), $hidden_ids, true );
+        } ) );
+        return $result;
     }
 }
 

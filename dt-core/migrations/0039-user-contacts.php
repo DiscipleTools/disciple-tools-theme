@@ -3,6 +3,10 @@ if ( !defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly
 
 class Disciple_Tools_Migration_0039 extends Disciple_Tools_Migration {
     public function up() {
+        //skip this migration on a new install
+        if ( dt_get_initial_install_meta( 'migration_number' ) > 39 ){
+            return;
+        }
         global $wpdb;
 
         //unshared the user-contact with the user it corresponds to.
@@ -19,6 +23,9 @@ class Disciple_Tools_Migration_0039 extends Disciple_Tools_Migration {
             SELECT p.post_author, p.ID
             FROM $wpdb->posts p
             INNER JOIN $wpdb->postmeta as pm ON ( pm.post_id = p.ID AND pm.meta_key = 'corresponds_to_user' )
+            WHERE NOT EXISTS (
+                SELECT 1 FROM $wpdb->dt_share s2 WHERE s2.user_id = p.post_author AND s2.post_id = p.ID
+            )
         ");
     }
 

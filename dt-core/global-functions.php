@@ -127,14 +127,17 @@ if ( ! defined( 'DT_FUNCTIONS_READY' ) ){
          */
         function dt_is_rest( $namespace = null ) {
             $prefix = rest_get_url_prefix();
-            if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST )
-                 || ( isset( $_GET['rest_route'] )
-                    && strpos( trim( sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ), '\\/' ), $prefix, 0 ) === 0 ) ) {
+            if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
                 return true;
+            }
+            if ( !empty( $_GET['rest_route'] ) ) {
+                $rest_route = '/' . trim( sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ), '\\/' );
+                return $namespace ? strpos( $rest_route, $namespace ) !== false : true;
             }
             $rest_url    = wp_parse_url( site_url( $prefix ) );
             $current_url = wp_parse_url( add_query_arg( array() ) );
-            $is_rest = strpos( $current_url['path'], $rest_url['path'], 0 ) === 0;
+            $index_rest_path = preg_replace( '#/' . preg_quote( $prefix, '#' ) . '$#', '/index.php/' . $prefix, $rest_url['path'] );
+            $is_rest = strpos( $current_url['path'], $rest_url['path'], 0 ) === 0 || strpos( $current_url['path'], $index_rest_path, 0 ) === 0;
             if ( $namespace ){
                 return $is_rest && strpos( $current_url['path'], $namespace ) != false;
             } else {
@@ -932,13 +935,26 @@ if ( ! defined( 'DT_FUNCTIONS_READY' ) ){
     if ( !function_exists( 'dt_hook_ajax_notice_handler' ) ){
         function dt_hook_ajax_notice_handler(){
             check_ajax_referer( 'wp_rest_dismiss', 'security' );
+            if ( !current_user_can( 'manage_dt' ) ){
+                wp_send_json_error( null, 403 );
+            }
             if ( isset( $_POST['type'] ) ){
-                $type = sanitize_text_field( wp_unslash( $_POST['type'] ) );
+                $type = sanitize_key( wp_unslash( $_POST['type'] ) );
                 update_option( 'dismissed-' . $type, true );
             }
         }
     }
     add_action( 'wp_ajax_dismissed_notice_handler', 'dt_hook_ajax_notice_handler' );
+
+    /**
+     * Plugins can declare dt_hook_ajax_notice_handler() first, so the permission is checked before any handler runs.
+     */
+    function dt_check_notice_permission(){
+        if ( !current_user_can( 'manage_dt' ) ){
+            wp_send_json_error( null, 403 );
+        }
+    }
+    add_action( 'wp_ajax_dismissed_notice_handler', 'dt_check_notice_permission', 1 );
 
     if ( !function_exists( 'dt_get_global_languages_list' ) ){
         function dt_get_global_languages_list(){

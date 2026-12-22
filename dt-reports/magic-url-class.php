@@ -552,12 +552,107 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
             return $link;
         }
 
+        /**
+         * Whether a contact belongs to a D.T user.
+         */
+        public static function is_user_contact( int $post_id ): bool {
+            return !empty( get_post_meta( $post_id, 'corresponds_to_user', true ) ) || get_post_meta( $post_id, 'type', true ) === 'user';
+        }
+
+        /**
+         * A link on a user's contact reaches what that user can reach,
+         * so only that user or someone who manages D.T may see its key.
+         * On other contacts, anyone who can edit the contact may see it.
+         *
+         * @param int $post_id
+         * @return bool
+         */
+        public static function can_see_link_keys( int $post_id ): bool {
+            if ( get_post_type( $post_id ) !== 'contacts' ){
+                return true;
+            }
+            if ( !self::is_user_contact( $post_id ) ){
+                return DT_Posts::can_update( 'contacts', $post_id );
+            }
+            $user_id = get_current_user_id();
+            return current_user_can( 'manage_dt' ) || ( $user_id && (int) get_post_meta( $post_id, 'corresponds_to_user', true ) === $user_id );
+        }
+
+        /**
+         * Whether a field or meta key holds a magic link key, or a setting of one such as its expiration.
+         */
+        public static function is_link_key( $key ): bool {
+            static $registered_keys = null;
+            if ( strpos( (string) $key, '_magic_key' ) !== false ){
+                return true;
+            }
+            if ( $registered_keys === null ){
+                $registered_keys = self::registered_types_static( true );
+            }
+            return isset( $registered_keys[$key] ) || in_array( $key, Disciple_Tools_Users::get_declared_app_keys(), true );
+        }
+
+        /**
+         * Whether a field of this record type holds a magic link key. A private field holds each user's own values, whatever its name.
+         */
+        public static function is_link_key_field( string $post_type, $key ): bool {
+            return self::is_link_key( $key ) && empty( DT_Posts::get_post_field_settings( $post_type )[$key]['private'] );
+        }
+
+        /**
+         * SQL condition for meta rows that don't hold a magic link key.
+         */
+        public static function get_not_link_key_sql( string $column ): string {
+            $keys = array_merge( array_keys( self::registered_types_static( true ) ), Disciple_Tools_Users::get_declared_app_keys() );
+            return "( $column NOT LIKE '%\\_magic\\_key%' AND $column NOT IN ( " . dt_array_to_sql( $keys ) . ' ) )';
+        }
+
+        /**
+         * Remove magic link keys from a record the current user may not see them on.
+         *
+         * @param mixed $post A record as returned by DT_Posts.
+         * @return mixed
+         */
+        public static function remove_hidden_link_keys( $post ) {
+            if ( !is_array( $post ) || empty( $post['ID'] ) || !is_numeric( $post['ID'] ) ){
+                return $post;
+            }
+            $link_keys = array_filter( array_keys( $post ), [ __CLASS__, 'is_link_key' ] );
+            if ( empty( $link_keys ) || self::can_see_link_keys( (int) $post['ID'] ) ){
+                return $post;
+            }
+            $link_keys = array_filter( $link_keys, function ( $key ) use ( $post ){
+                return self::is_link_key_field( (string) get_post_type( $post['ID'] ), $key );
+            } );
+            return array_diff_key( $post, array_flip( $link_keys ) );
+        }
+
+        /**
+         * Remove hidden magic link keys from every record found in a response.
+         *
+         * @param mixed $data
+         * @param int $depth
+         * @return mixed
+         */
+        public static function remove_hidden_link_keys_deep( $data, int $depth = 0 ) {
+            if ( !is_array( $data ) || $depth > 6 ){
+                return $data;
+            }
+            $data = self::remove_hidden_link_keys( $data );
+            foreach ( $data as $key => $value ){
+                if ( is_array( $value ) ){
+                    $data[$key] = self::remove_hidden_link_keys_deep( $value, $depth + 1 );
+                }
+            }
+            return $data;
+        }
+
         public static function get_public_key_meta_key( $magic_url_root, $magic_url_type ){
             return $magic_url_root . '_' . $magic_url_type . '_magic_key';
         }
 
         /**
-         * Get the magic url link for a past
+         * Get the magic url link for a past. Empty when the user of a contact switched the app off.
          *
          * @param $post_type
          * @param $post_id
@@ -569,6 +664,9 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
         public static function get_link_url_for_post( $post_type, $post_id, $magic_url_root, $magic_url_type, $action = null ): string{
             $key_name = self::get_public_key_meta_key( $magic_url_root, $magic_url_type );
             $key = get_post_meta( $post_id, $key_name, true );
+            if ( empty( $key ) && Disciple_Tools_Users::is_contact_app_switched_off( (int) $post_id, $key_name ) ){
+                return '';
+            }
             if ( empty( $key ) ){
                 $key = dt_create_unique_key();
                 update_post_meta( $post_id, $key_name, $key );

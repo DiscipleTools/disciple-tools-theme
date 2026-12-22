@@ -194,13 +194,19 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
 
         $params = $request->get_params();
         if ( isset( $params['post_type'], $params['field'], $params['date_start'], $params['date_end'] ) ){
+            if ( !in_array( $params['post_type'], DT_Posts::get_post_types(), true ) ){
+                return new WP_Error( __METHOD__, 'Invalid post type', [ 'status' => 400 ] );
+            }
 
             // Provide a suitable daily spread, from the start of a day to the end.
             $ts_start = strtotime( $params['date_start'] . ' 00:00:00' );
             $ts_end = strtotime( $params['date_end'] . ' 23:59:59' );
 
             // Fetch associated field settings.
-            $settings = $this->get_field_settings( $params['post_type'] )[$params['field']];
+            $settings = is_string( $params['field'] ) ? $this->get_field_settings( $params['post_type'] )[$params['field']] ?? null : null;
+            if ( empty( $settings ) ){
+                return new WP_Error( __METHOD__, 'Invalid field', [ 'status' => 400 ] );
+            }
             $field_type = $settings['type'];
 
             // Proceed with generating corresponding select SQL parts.
@@ -231,6 +237,8 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                         'field_type' => $field_type
                     ];
                 }
+
+                $posts = $this->filter_rows_by_visibility( $posts, $params['post_type'], $field_type );
 
                 return [
                     'total' => count( $posts ),
@@ -351,6 +359,7 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                 }
 
                 $posts[] = [
+                    'connected_id' => $field_type === 'connection' ? $activity['meta_value'] : null,
                     'id' => $activity['object_id'],
                     'post_type' => $activity['object_type'],
                     'name' => $activity['post_title'] ?? $activity['object_name'],
@@ -361,6 +370,8 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
                 ];
             }
 
+            $posts = $this->filter_rows_by_visibility( $posts, $params['post_type'], $field_type, !empty( $params['value'] ) );
+
             return [
                 'total' => count( $posts ),
                 'posts' => $posts
@@ -368,6 +379,55 @@ class DT_Metrics_Date_Range_Activity extends DT_Metrics_Chart_Base
         }
 
         return [];
+    }
+
+    /**
+     * Leave out private contacts, and blank contact details, on rows whose record the viewer cannot view.
+     * Rows found by searching for a contact detail or a private contact are left out instead, because the match itself
+     * reveals it.
+     *
+     * @param array $posts
+     * @param string $post_type
+     * @param string $field_type
+     * @param bool $has_value_filter
+     * @return array
+     */
+    private function filter_rows_by_visibility( array $posts, string $post_type, string $field_type, bool $has_value_filter = false ): array {
+        if ( empty( $posts ) ){
+            return $posts;
+        }
+        $hidden_ids = $post_type === 'contacts' ? array_flip( DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'id' ) ) ) : [];
+
+        $hidden_connected_ids = array_flip( DT_Posts::get_hidden_private_contact_ids( array_column( $posts, 'connected_id' ) ) );
+
+        $can_view = [];
+        $rows = [];
+        foreach ( $posts as $post ){
+            $id = (int) $post['id'];
+            if ( isset( $hidden_ids[$id] ) ){
+                continue;
+            }
+            if ( $field_type === 'communication_channel' ){
+                if ( !isset( $can_view[$id] ) ){
+                    $can_view[$id] = DT_Posts::can_view( $post_type, $id );
+                }
+                if ( !$can_view[$id] && $has_value_filter ){
+                    continue;
+                }
+                if ( !$can_view[$id] ){
+                    $post['new_value'] = '';
+                }
+            }
+            if ( isset( $post['connected_id'], $hidden_connected_ids[ (int) $post['connected_id'] ] ) ){
+                if ( $has_value_filter ){
+                    continue;
+                }
+                $post['new_value'] = '';
+            }
+            unset( $post['connected_id'] );
+            $rows[] = $post;
+        }
+        return $rows;
     }
 
     public function get_field_settings( $post_type ) {

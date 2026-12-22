@@ -104,6 +104,15 @@ class DT_Metrics_Groups_Genmap extends DT_Metrics_Chart_Base
             ];
             $query = $this->get_query( $post_type, $params['p2p_type'], $params['p2p_direction'], $filters );
 
+            // Private contacts the viewer can't view don't show their details. They stay only to connect the records below them.
+            $hidden_ids = array_flip( DT_Posts::get_hidden_private_contact_ids( array_column( $query, 'id' ) ) );
+            foreach ( $query as &$row ) {
+                if ( isset( $hidden_ids[ (int) $row['id'] ] ) ) {
+                    $row = array_merge( $row, [ 'name' => '', 'status' => '', 'group_type' => '', 'shared' => 0, 'hidden' => true ] );
+                }
+            }
+            unset( $row );
+
             $can_list_all = current_user_can( 'list_all_' . $post_type );
             if ( $post_type === 'contacts' && current_user_can( 'dt_all_access_contacts' ) ){
                 $can_list_all = true;
@@ -132,7 +141,9 @@ class DT_Metrics_Groups_Genmap extends DT_Metrics_Chart_Base
             }
 
             return [
-                'data_layers' => $this->package_data_layer_post_fields( $query, $post_type, $post_settings, $params['data_layers'] ?? [] ),
+                'data_layers' => $this->package_data_layer_post_fields( array_filter( $query, function ( $row ) {
+                    return empty( $row['hidden'] );
+                } ), $post_type, $post_settings, $params['data_layers'] ?? [] ),
                 'genmap' => $generated_genmap
             ];
         } else {
@@ -335,7 +346,7 @@ class DT_Metrics_Groups_Genmap extends DT_Metrics_Chart_Base
 
         // Ensure to force a record node share for administrators.
         $shared = intval( $menu_data['items'][ $parent_id ]['shared'] ?? 0 );
-        if ( $parent_id === $user_contact_id || $can_list_all ){
+        if ( ( $parent_id === $user_contact_id || $can_list_all ) && empty( $menu_data['items'][ $parent_id ]['hidden'] ) ){
             $shared = 1;
         }
         $array = [

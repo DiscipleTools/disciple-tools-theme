@@ -223,10 +223,16 @@ function buildHighlights(data, label = 'all time') {
 function makeTitle(data, title_text) {
   const { field_label, post_type_label } = data;
 
-  let title = title_text.replace('%1$s', field_label);
+  let title = title_text.replace(
+    '%1$s',
+    window.SHAREDFUNCTIONS.escapeHTML(field_label),
+  );
 
   if (post_type_label) {
-    title = title.replace('%2$s', post_type_label);
+    title = title.replace(
+      '%2$s',
+      window.SHAREDFUNCTIONS.escapeHTML(post_type_label),
+    );
   }
 
   return title;
@@ -252,7 +258,7 @@ function makeDataTable(data) {
           return `
             ${html}
             <tr>
-              <td>${info.label}</td>
+              <td>${window.SHAREDFUNCTIONS.escapeHTML(info.label)}</td>
               <td>${info.count}</td>
             </tr>
           `;
@@ -269,7 +275,7 @@ function makeSentence(data) {
         return `
           ${html}
           <p>
-            <span>${info.count}</span> ${info.label}
+            <span>${info.count}</span> ${window.SHAREDFUNCTIONS.escapeHTML(info.label)}
           </p>
         `;
       }, '')}
@@ -460,7 +466,7 @@ function makeRecordsCreatedSection(data) {
     return none();
   }
 
-  return data.label;
+  return window.SHAREDFUNCTIONS.escapeHTML(data.label);
 }
 
 function makeCommentFilterSelect() {

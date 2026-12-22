@@ -250,9 +250,14 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     public function update_dt_options( WP_REST_REQUEST $request ){
         $params = $request->get_params();
         $updated = false;
+        // Options such as dt_custom_roles grant capabilities, so only the ones the setup wizard saves are accepted.
+        $allowed_options = apply_filters( 'dt_setup_wizard_allowed_options', [
+            'dt_mapbox_api_key',
+            'dt_google_map_key',
+            'dt_setup_wizard_completed',
+        ] );
         foreach ( $params as $option_key => $option_value ){
-            //only allow updating D.T options
-            if ( strpos( $option_key, 'dt_' ) !== 0 ){
+            if ( !in_array( $option_key, $allowed_options, true ) ){
                 continue;
             }
             update_option( $option_key, $option_value );
@@ -376,7 +381,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function create_new_post_type( WP_REST_Request $request ){
-        $params = $request->get_params();
+        $params = self::sanitize_display_text( $request->get_params(), [ 'single', 'plural' ] );
         $response = [];
         if ( isset( $params['key'], $params['single'], $params['plural'] ) ){
             $key = dt_create_field_key( $params['key'] );
@@ -426,7 +431,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function update_post_type( WP_REST_Request $request ){
-        $params = $request->get_params();
+        $params = self::sanitize_display_text( $request->get_params(), [ 'single', 'plural' ] );
         if ( !isset( $params['post_type'] ) ){
             return new WP_Error( __FUNCTION__, 'Missing post type', [ 'status' => 400 ] );
         }
@@ -675,7 +680,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function edit_tile( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'tile_label', 'tile_description' ] );
 
         $post_type = $post_submission['post_type'];
         $tile_options = dt_get_option( 'dt_custom_tiles' );
@@ -758,7 +763,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         if ( isset( $post_submission['translation_type'] ) && isset( $post_submission['post_type'] ) && isset( $post_submission['tile_key'] ) && isset( $post_submission['translations'] ) ) {
             $post_type = sanitize_text_field( wp_unslash( $post_submission['post_type'] ) );
             $tile_key = sanitize_text_field( wp_unslash( $post_submission['tile_key'] ) );
-            $translations = json_decode( $post_submission['translations'], true );
+            $translations = self::sanitize_translations( json_decode( $post_submission['translations'], true ) );
 
             $tile_options = dt_get_option( 'dt_custom_tiles' );
             $field_customizations = dt_get_option( 'dt_field_customizations' );
@@ -785,6 +790,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
                     }
                     $field_key = $post_submission['field_key'];
                     $field_option_key = $post_submission['field_option_key'];
+                    if ( !self::is_known_option_key( DT_Posts::get_post_field_settings( $post_type, false, true )[$field_key]['default'] ?? [], $field_option_key ) ) {
+                        return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
+                    }
                     $translated_element = $field_customizations[$post_type][$field_key]['default'][$field_option_key] ?? [];
                     break;
             }
@@ -870,7 +878,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         return true;
     }
     public function plugin_activate_permission_check() {
-        if ( !current_user_can( 'manage_dt' ) ) {
+        if ( !current_user_can( 'manage_dt' ) || !current_user_can( 'activate_plugins' ) ) {
             return new WP_Error( 'forbidden', 'You are not allowed to do that.', array( 'status' => 403 ) );
         }
         return true;
@@ -891,8 +899,69 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         return false;
     }
 
+    private static function sanitize_display_text( array $params, array $keys ): array {
+        if ( current_user_can( 'unfiltered_html' ) ){
+            return $params;
+        }
+        foreach ( $keys as $key ){
+            if ( !isset( $params[$key] ) ){
+                continue;
+            }
+            $value = is_scalar( $params[$key] ) ? (string) $params[$key] : '';
+            // Icons are URLs or class names, which sanitize_text_field() would change.
+            $params[$key] = strpos( $key, 'icon' ) !== false ? trim( preg_replace( '/["\'<>`\r\n\t]/', '', $value ) ) : sanitize_text_field( $value );
+        }
+        return $params;
+    }
+
+    /**
+     * Sanitize translations, given by locale, by the same rule as the labels they replace.
+     */
+    public static function sanitize_translations( $translations ): array {
+        $translations = is_array( $translations ) ? $translations : [];
+        return self::sanitize_display_text( $translations, array_keys( $translations ) );
+    }
+
+    /**
+     * Sanitize imported tile or field settings at every level, by the same rule as settings saved one at a time.
+     */
+    public static function sanitize_imported_settings( $settings ) {
+        if ( current_user_can( 'unfiltered_html' ) || !is_array( $settings ) ){
+            return $settings;
+        }
+        $clean = [];
+        foreach ( $settings as $key => $value ){
+            if ( preg_match( '/["\'`]|<[a-z\/!]/i', (string) $key ) ){
+                continue;
+            }
+            if ( is_array( $value ) ){
+                $clean[$key] = self::sanitize_imported_settings( $value );
+            } else {
+                $clean[$key] = is_string( $value ) ? self::sanitize_display_text( [ $key => $value ], [ $key ] )[$key] : $value;
+            }
+        }
+        return $clean;
+    }
+
+    /**
+     * An option, field or tile that already exists, or a key that is safe to add. Some built-in keys, such as '<19', aren't.
+     */
+    public static function is_known_option_key( $options, $key ): bool {
+        return is_scalar( $key ) && ( ( is_array( $options ) && isset( $options[$key] ) ) || self::is_valid_option_key( $key ) );
+    }
+
+    /**
+     * Option, field and tile keys are used in HTML attributes and meta values.
+     */
+    private static function is_valid_option_key( $key ): bool {
+        return ( is_string( $key ) || is_int( $key ) ) && $key !== '' && !preg_match( '/["\'<>&`]/', (string) $key );
+    }
+
     public static function new_field( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'new_field_name' ] );
+        if ( isset( $post_submission['connection_field_options'] ) && is_array( $post_submission['connection_field_options'] ) ){
+            $post_submission['connection_field_options'] = self::sanitize_display_text( $post_submission['connection_field_options'], [ 'reverse_connection_name', 'other_field_name' ] );
+        }
         if ( isset( $post_submission['new_field_name'], $post_submission['new_field_type'], $post_submission['post_type'] ) ){
             $post_type = $post_submission['post_type'];
             $field_type = $post_submission['new_field_type'];
@@ -902,6 +971,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
 
             if ( !$field_key ){
                 return false;
+            }
+            if ( !is_string( $field_type ) || !isset( DT_Posts::get_field_types()[$field_type] ) ){
+                return new WP_Error( __METHOD__, 'Invalid field type', [ 'status' => 400 ] );
             }
 
             // Handle communication channel field type prefixes.
@@ -1018,12 +1090,15 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function new_field_option( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'field_option_name', 'field_option_description', 'field_option_icon' ] );
         if ( isset( $post_submission['post_type'], $post_submission['tile_key'], $post_submission['field_key'], $post_submission['field_option_name'] ) ) {
             $field_key = $post_submission['field_key'];
             $post_type = $post_submission['post_type'];
             $new_field_option_name = $post_submission['field_option_name'];
             $new_field_option_key = $post_submission['field_option_key'] ?? dt_create_field_key( $new_field_option_name );
+            if ( !self::is_valid_option_key( $new_field_option_key ) ) {
+                return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
+            }
             $new_field_option_description = $post_submission['field_option_description'] ?? '';
             $field_option_icon = $post_submission['field_option_icon'] ?? '';
 
@@ -1050,7 +1125,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function edit_field_option( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'new_field_option_label', 'new_field_option_description', 'field_option_icon' ] );
         if ( !isset( $post_submission['post_type'], $post_submission['tile_key'], $post_submission['field_key'], $post_submission['field_option_key'], $post_submission['new_field_option_label'] ) ) {
             return new WP_Error( __METHOD__, __( 'Missing required parameters', 'disciple_tools' ), [ 'status' => 400 ] );
         }
@@ -1063,6 +1138,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
 
         $fields = DT_Posts::get_post_field_settings( $post_type, false, true );
         $field_options = $fields[$field_key]['default'] ?? [];
+        if ( !self::is_known_option_key( $field_options, $field_option_key ) ) {
+            return new WP_Error( __METHOD__, 'Invalid field option key', [ 'status' => 400 ] );
+        }
         $field_option = $field_options[$field_option_key] ?? [];
 
         $field_customizations = dt_get_option( 'dt_field_customizations' );
@@ -1140,6 +1218,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         $installed_plugins = get_plugins();
         foreach ( $installed_plugins as $index => $plugin ) {
             if ( $plugin['TextDomain'] === $plugin_slug ) {
+                if ( is_multisite() && is_network_only_plugin( $index ) && !current_user_can( 'manage_network_plugins' ) ) {
+                    return new WP_Error( __METHOD__, 'Only a network administrator can activate this plugin', [ 'status' => 403 ] );
+                }
                 activate_plugin( $index );
                 return true;
             }
@@ -1200,6 +1281,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         }
 
         foreach ( $dt_custom_tiles_and_fields_ordered as $tile_key => $tile_values ) {
+            if ( !self::is_known_option_key( $tile_options[$post_type], $tile_key ) ) {
+                continue;
+            }
             if ( !isset( $tile_options[$post_type][$tile_key] ) ) {
                 $tile_options[$post_type][$tile_key] = [];
             }
@@ -1266,7 +1350,7 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     public static function edit_field( WP_REST_Request $request ) {
-        $post_submission = $request->get_params();
+        $post_submission = self::sanitize_display_text( $request->get_params(), [ 'custom_name', 'field_description', 'field_icon' ] );
 
         if ( !isset( $post_submission['post_type'], $post_submission['field_key'] ) ) {
             return false;
@@ -1346,8 +1430,8 @@ class Disciple_Tools_Admin_Settings_Endpoints {
             $custom_field['in_create_form'] = ( isset( $post_submission['visibility']['in_create_form'] ) && $post_submission['visibility']['in_create_form'] === true ) ? true : null;
 
             // Boolean Field Types: Checked by default
-            if ( isset( $post_submission['visibility']['checked_by_default'] ) ) {
-                $custom_field['default'] = $post_submission['visibility']['checked_by_default'];
+            if ( isset( $post_submission['visibility']['checked_by_default'] ) && ( $post_fields[$field_key]['type'] ?? '' ) === 'boolean' ) {
+                $custom_field['default'] = (bool) $post_submission['visibility']['checked_by_default'];
             }
 
             // Upload File Field Types: Field-specific options
@@ -1436,11 +1520,28 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         return false;
     }
 
-    public function default_permission_check() {
+    public function default_permission_check( ?WP_REST_Request $request = null ) {
         if ( ! current_user_can( 'manage_dt' ) ) {
             return new WP_Error( 'forbidden', 'You are not allowed to do that.', array( 'status' => 403 ) );
         }
-        return true;
+        return $request ? self::check_setting_keys( $request->get_params() ) : true;
+    }
+
+    /**
+     * Refuse record type, tile and field keys that don't exist yet and aren't safe to add.
+     *
+     * @return true|WP_Error
+     */
+    private static function check_setting_keys( array $params ) {
+        $post_type = $params['post_type'] ?? '';
+        $is_known = empty( $post_type ) || self::is_known_option_key( array_flip( DT_Posts::get_post_types() ), $post_type );
+        if ( $is_known && !empty( $params['tile_key'] ) ) {
+            $is_known = self::is_known_option_key( DT_Posts::get_post_tiles( $post_type ), $params['tile_key'] );
+        }
+        if ( $is_known && !empty( $params['field_key'] ) ) {
+            $is_known = self::is_known_option_key( DT_Posts::get_post_field_settings( $post_type, false, true ), $params['field_key'] );
+        }
+        return $is_known ? true : new WP_Error( __METHOD__, 'Invalid record type, tile or field key', [ 'status' => 400 ] );
     }
 
     public function plugin_deactivate( WP_REST_Request $request ) {
@@ -1450,6 +1551,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         $installed_plugins = get_plugins();
         foreach ( $installed_plugins as $index => $plugin ) {
             if ( $plugin['TextDomain'] === $plugin_slug ) {
+                if ( is_plugin_active_for_network( $index ) && !current_user_can( 'manage_network_plugins' ) ) {
+                    return new WP_Error( __METHOD__, 'Only a network administrator can deactivate this plugin', [ 'status' => 403 ] );
+                }
                 deactivate_plugins( $index );
                 return true;
             }

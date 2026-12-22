@@ -328,13 +328,18 @@ jQuery(document).ready(function ($) {
                           switch (post_type_field_settings[field_id]['type']) {
                             case 'date':
                             case 'key_select': {
-                              data_layer_content_html += `${content['content']}`;
+                              data_layer_content_html +=
+                                window.SHAREDFUNCTIONS.escapeHTML(
+                                  content['content'],
+                                );
                               break;
                             }
                             case 'tags':
                             case 'multi_select': {
                               data_layer_content_html +=
-                                content['content'].join(', ');
+                                window.SHAREDFUNCTIONS.escapeHTML(
+                                  content['content'].join(', '),
+                                );
                               break;
                             }
                           }
@@ -727,11 +732,11 @@ jQuery(document).ready(function ($) {
       field_icon = field_icon.trim().toLowerCase();
       if (field_icon.startsWith('mdi')) {
         field_icons.push(
-          `<i class="mdi ${field_icon} dt-metrics-node-icon-small"></i>`,
+          `<i class="mdi ${window.SHAREDFUNCTIONS.escapeHTML(field_icon)} dt-metrics-node-icon-small"></i>`,
         );
       } else {
         field_icons.push(
-          `<img class="dt-white-icon dt-metrics-node-icon-small" src="${field_icon}" alt="${field_settings['name']}"/>`,
+          `<img class="dt-white-icon dt-metrics-node-icon-small" src="${window.SHAREDFUNCTIONS.escapeHTML(field_icon)}" alt="${window.SHAREDFUNCTIONS.escapeHTML(field_settings['name'])}"/>`,
         );
       }
     } else {
@@ -752,28 +757,28 @@ jQuery(document).ready(function ($) {
                 option.icon.trim().toLowerCase().startsWith('mdi')
               ) {
                 default_icons.push(
-                  `<i class="mdi ${option.icon} dt-metrics-node-icon-small"></i>`,
+                  `<i class="mdi ${window.SHAREDFUNCTIONS.escapeHTML(option.icon)} dt-metrics-node-icon-small"></i>`,
                 );
               } else if (
                 option?.icon &&
                 option.icon.trim().toLowerCase().startsWith('http')
               ) {
                 default_icons.push(
-                  `<img class="dt-white-icon dt-metrics-node-icon-small" src="${option.icon}" alt="${option['label']}"/>`,
+                  `<img class="dt-white-icon dt-metrics-node-icon-small" src="${window.SHAREDFUNCTIONS.escapeHTML(option.icon)}" alt="${window.SHAREDFUNCTIONS.escapeHTML(option['label'])}"/>`,
                 );
               } else if (
                 option['font-icon'] &&
                 option['font-icon'].trim().toLowerCase().startsWith('mdi')
               ) {
                 default_icons.push(
-                  `<i class="mdi ${option['font-icon']} dt-metrics-node-icon-small"></i>`,
+                  `<i class="mdi ${window.SHAREDFUNCTIONS.escapeHTML(option['font-icon'])} dt-metrics-node-icon-small"></i>`,
                 );
               } else if (
                 option['font-icon'] &&
                 option['font-icon'].trim().toLowerCase().startsWith('http')
               ) {
                 default_icons.push(
-                  `<img class="dt-white-icon dt-metrics-node-icon-small" src="${option['font-icon']}" alt="${option['label']}"/>`,
+                  `<img class="dt-white-icon dt-metrics-node-icon-small" src="${window.SHAREDFUNCTIONS.escapeHTML(option['font-icon'])}" alt="${window.SHAREDFUNCTIONS.escapeHTML(option['label'])}"/>`,
                 );
               } else {
                 no_icons_counter++;
@@ -967,7 +972,7 @@ jQuery(document).ready(function ($) {
                   options.forEach(function (field) {
                     let selected =
                       option_id && option_id === field['id'] ? 'selected' : '';
-                    options_html += `<option value="${field['id']}" ${selected}>${field['label']}</option>`;
+                    options_html += `<option value="${field['id']}" ${selected}>${window.SHAREDFUNCTIONS.escapeHTML(field['label'])}</option>`;
                   });
 
                   return options_html;
@@ -1428,14 +1433,14 @@ jQuery(document).ready(function ($) {
       for (const [field_id, content] of Object.entries(
         collated_data_layer_content,
       )) {
-        data_layer_template += `${content['label']}:`;
+        data_layer_template += `${window.SHAREDFUNCTIONS.escapeHTML(content['label'])}:`;
 
         switch (post_type_field_settings[field_id]['type']) {
           case 'date':
           case 'key_select': {
             data_layer_template += `
             <ul>
-              <li>${content['content']}</li>
+              <li>${window.SHAREDFUNCTIONS.escapeHTML(content['content'])}</li>
             </ul>`;
             break;
           }
@@ -1443,7 +1448,7 @@ jQuery(document).ready(function ($) {
           case 'multi_select': {
             data_layer_template += `
             <ul>
-              ${content['content'].map((x) => `<li>${x}</li>`).join('')}
+              ${content['content'].map((x) => `<li>${window.SHAREDFUNCTIONS.escapeHTML(x)}</li>`).join('')}
             </ul>`;
             break;
           }

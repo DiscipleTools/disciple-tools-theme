@@ -299,7 +299,7 @@ if ( ! class_exists( 'DT_Mapbox_API' ) ) {
             if ( file_exists( get_template_directory() . '/dt-mapping/geocode-api/mapbox-search-widget.js' ) ) {
                 global $post;
                 if ( is_single() ) {
-                    $post_record = DT_Posts::get_post( get_post_type(), $post->ID );
+                    $post_record = DT_Magic_URL::remove_hidden_link_keys( DT_Posts::get_post( get_post_type(), $post->ID ) );
                 } else {
                     $post_record = false;
                 }

@@ -740,7 +740,7 @@ class Disciple_Tools_Posts_Endpoints {
             $args['comment_date'] = $body['date'];
         }
         if ( isset( $body['meta'] ) ) {
-            $args['comment_meta'] = $body['meta'];
+            $args['comment_meta'] = DT_Posts::remove_comment_storage_keys( $body['meta'] );
         }
         $type = 'comment';
         if ( isset( $body['comment_type'] ) ){
@@ -769,7 +769,7 @@ class Disciple_Tools_Posts_Endpoints {
             $type = $body['comment_type'];
         }
         if ( isset( $body['meta'] ) ) {
-            $args['comment_meta'] = $body['meta'];
+            $args['comment_meta'] = DT_Posts::remove_comment_storage_keys( $body['meta'] );
         }
         $result = DT_Posts::update_post_comment( $url_params['comment_id'], $body['comment'], true, $type, $args );
         if ( is_wp_error( $result ) ) {
@@ -799,6 +799,9 @@ class Disciple_Tools_Posts_Endpoints {
 
     public function get_following( WP_REST_Request $request ) {
         $url_params = $request->get_url_params();
+        if ( !DT_Posts::can_view( $url_params['post_type'], (int) $url_params['id'] ) ){
+            return new WP_Error( __FUNCTION__, 'No permissions to read: ' . $url_params['post_type'], [ 'status' => 403 ] );
+        }
         return DT_Posts::get_users_following_post( $url_params['post_type'], $url_params['id'] );
     }
 
@@ -836,7 +839,7 @@ class Disciple_Tools_Posts_Endpoints {
         return DT_Posts::get_post_field_settings( $url_params['post_type'] );
     }
 
-    public function request_record_access( WP_REST_Request $request ): string {
+    public function request_record_access( WP_REST_Request $request ) {
         $url_params = $request->get_url_params();
 
         return DT_Posts::request_record_access( $url_params['post_type'], $url_params['id'] );
@@ -940,6 +943,10 @@ class Disciple_Tools_Posts_Endpoints {
         $meta_key_value = '';
         switch ( $upload_type ) {
             case 'post':
+                $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+                if ( is_wp_error( $is_allowed ) ) {
+                    return $is_allowed;
+                }
                 // To avoid a buildup of stale object storage keys, reuse existing keys for single file.
                 // For multi-file, get existing array or initialize empty array.
                 if ( $is_multi_file ) {
@@ -1232,6 +1239,11 @@ class Disciple_Tools_Posts_Endpoints {
         $meta_key  = sanitize_text_field( wp_unslash( $params['meta_key'] ) );
         $file_key_to_delete = sanitize_text_field( wp_unslash( $params['file_key'] ) );
 
+        $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+        if ( is_wp_error( $is_allowed ) ) {
+            return $is_allowed;
+        }
+
         // Fetch existing meta key value (should be an array for multi-file fields).
         $meta_key_value = get_post_meta( $post_id, $meta_key, true );
 
@@ -1383,6 +1395,11 @@ class Disciple_Tools_Posts_Endpoints {
         $file_key_to_rename = sanitize_text_field( wp_unslash( $params['file_key'] ) );
         $new_name = trim( sanitize_file_name( wp_unslash( $params['new_name'] ) ) );
 
+        $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+        if ( is_wp_error( $is_allowed ) ) {
+            return $is_allowed;
+        }
+
         if ( empty( $new_name ) ) {
             return [
                 'renamed' => false,
@@ -1488,6 +1505,12 @@ class Disciple_Tools_Posts_Endpoints {
         $meta_key  = sanitize_text_field( wp_unslash( $params['meta_key'] ) );
         $file_key  = sanitize_text_field( wp_unslash( $params['file_key'] ) );
 
+        // Only file fields hold checked storage keys
+        $field_type = DT_Posts::get_post_field_settings( $post_type )[$meta_key]['type'] ?? '';
+        if ( !in_array( $field_type, [ 'file_upload', 'image' ], true ) ) {
+            return new WP_Error( __METHOD__, 'Not a file field: ' . $meta_key, [ 'status' => 403 ] );
+        }
+
         // Verify file exists in post meta and extract file info
         $meta_key_value = get_post_meta( $post_id, $meta_key, true );
         $file_found = false;
@@ -1576,6 +1599,11 @@ class Disciple_Tools_Posts_Endpoints {
         $post_type = $params['post_type'];
         $post_id = $params['id'];
         $meta_key = $params['meta_key'];
+
+        $is_allowed = DT_Posts::check_storage_field( $post_type, $meta_key );
+        if ( is_wp_error( $is_allowed ) ) {
+            return $is_allowed;
+        }
 
         // Fetch existing meta key value.
         $meta_key_value = get_post_meta( $post_id, $meta_key, true );

@@ -97,6 +97,10 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                 $uploaded_config = json_decode( base64_decode( sanitize_text_field( wp_unslash( $_POST['dt_import_uploaded_config'] ) ) ), true );
                 $import_selections = json_decode( sanitize_text_field( wp_unslash( $_POST['dt_import_selections'] ) ), true );
 
+                $import_selections = array_filter( is_array( $import_selections ) ? $import_selections : [], function ( $post_type ) {
+                    return Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( [], $post_type );
+                }, ARRAY_FILTER_USE_KEY );
+
                 // If no import selections detected, then revert back to default upload prompt.
                 if ( !empty( $uploaded_config ) && !empty( $import_selections ) ) {
 
@@ -113,6 +117,8 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
 
                             // As well as ensuring identified post type does not already exist, ensure it's included within import selection.
                             if ( !in_array( $post_type, $existing_post_types ) && !isset( $custom_post_types[$post_type] ) && isset( $import_selections[$post_type] ) ) {
+
+                                $post_type_settings = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $post_type_settings );
 
                                 // If all sanity checks have passed, proceed with custom post type creation.
                                 $custom_post_types[$post_type] = [
@@ -152,11 +158,12 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                                 $existing_custom_post_types[$post_type] = [];
                             }
 
-                            $existing_custom_post_types[$post_type]['label_singular'] = $post_types_settings['values'][$post_type]['label_singular'] ?? $post_type;
-                            $existing_custom_post_types[$post_type]['label_plural'] = $post_types_settings['values'][$post_type]['label_plural'] ?? $post_type;
+                            $imported_settings = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $post_types_settings['values'][$post_type] );
+                            $existing_custom_post_types[$post_type]['label_singular'] = $imported_settings['label_singular'] ?? $post_type;
+                            $existing_custom_post_types[$post_type]['label_plural'] = $imported_settings['label_plural'] ?? $post_type;
                             foreach ( [ 'label_singular_translations', 'label_plural_translations' ] as $translations_key ) {
-                                if ( !empty( $post_types_settings['values'][$post_type][$translations_key] ) ) {
-                                    $existing_custom_post_types[$post_type][$translations_key] = $post_types_settings['values'][$post_type][$translations_key];
+                                if ( !empty( $imported_settings[$translations_key] ) ) {
+                                    $existing_custom_post_types[$post_type][$translations_key] = $imported_settings[$translations_key];
                                 }
                             }
                         }
@@ -273,7 +280,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                 foreach ( $selections['tiles'] ?? [] as $tile => $tile_config ) {
 
                     // Ignore the no_tile special keyword.
-                    if ( ( $tile !== 'no_tile' ) && isset( $import_config['dt_settings'][$uploaded_config_setting_keys['tiles_settings_key']]['values'][$post_type][$tile] ) ) {
+                    if ( ( $tile !== 'no_tile' ) && Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( $existing_tile_options[$post_type] ?? [], $tile ) && isset( $import_config['dt_settings'][$uploaded_config_setting_keys['tiles_settings_key']]['values'][$post_type][$tile] ) ) {
 
                         // Capture tile settings accordingly based on import meta flag.
                         if ( isset( $tile_config['import_meta'] ) ) {
@@ -290,7 +297,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                                     $existing_tile_options[$post_type] = [];
                                 }
 
-                                $existing_tile_options[$post_type][$tile] = $import_config['dt_settings'][$uploaded_config_setting_keys[$tiles_settings_key]]['values'][$post_type][$tile];
+                                $existing_tile_options[$post_type][$tile] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $import_config['dt_settings'][$uploaded_config_setting_keys[$tiles_settings_key]]['values'][$post_type][$tile] );
 
                                 // Capture tile id, to signal a successful import.
                                 $response[$post_type]['tiles'][] = $tile;
@@ -307,7 +314,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                     $fields_settings_key = 'fields_settings_key';
 
                     // Ensure a valid field import config can be referenced.
-                    if ( isset( $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field] ) ) {
+                    if ( Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( $existing_field_options[$post_type] ?? [], $field ) && isset( $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field] ) ) {
 
                         // Default to custom settings if available; otherwise just go with the generic flow.
                         if ( isset( $import_config['dt_settings'][$uploaded_config_setting_keys['custom_fields_settings_key']]['values'][$post_type][$field] ) ) {
@@ -318,7 +325,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                         if ( !isset( $existing_field_options[$post_type] ) ){
                             $existing_field_options[$post_type] = [];
                         }
-                        $existing_field_options[$post_type][$field] = $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field];
+                        $existing_field_options[$post_type][$field] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field] );
 
                         // Capture field id, to signal a successful import.
                         $response[$post_type]['fields'][] = $field;

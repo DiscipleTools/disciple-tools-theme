@@ -16,6 +16,7 @@ jQuery(function ($) {
     let all_plugins = window.plugins.all_plugins;
     var translations = window.plugins.translations;
     let can_install_plugins = window.plugins.can_install_plugins;
+    let can_activate_plugins = window.plugins.can_activate_plugins;
     var install_text = window.dt_admin_shared.escape(translations.install);
     var delete_text = window.dt_admin_shared.escape(translations.delete);
     var activate_text = window.dt_admin_shared.escape(translations.activate);
@@ -54,7 +55,7 @@ jQuery(function ($) {
       if (plugin['installed'] && !plugin['active']) {
         activation_button_html = `
                     <li>
-                        <button class="button" data-action="activate" data-plugin-slug="${plugin['slug']}">${activate_text}</button>
+                        <button class="button" data-action="activate" data-plugin-slug="${plugin['slug']}" ${can_activate_plugins ? '' : 'disabled'}>${activate_text}</button>
                     </li>`;
         installation_button_html = '';
         if (can_install_plugins) {
@@ -67,7 +68,7 @@ jQuery(function ($) {
       if (plugin['active']) {
         activation_button_html = `
                         <li>
-                            <button class="button" data-action="deactivate" data-plugin-slug="${plugin['slug']}">${deactivate_text}</button>
+                            <button class="button" data-action="deactivate" data-plugin-slug="${plugin['slug']}" ${can_activate_plugins ? '' : 'disabled'}>${deactivate_text}</button>
                         </li>`;
         installation_button_html = '';
       }
@@ -201,22 +202,27 @@ jQuery(function ($) {
     window.dt_admin_shared
       .plugin_install(download_url)
       .promise()
-      .then(function (response) {
-        if (!response) {
-          display_error_message(plugin_slug);
-          return;
-        }
-        $(
-          `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
-        ).html(`
+      .then(
+        function (response) {
+          if (!response) {
+            display_error_message(plugin_slug);
+            return;
+          }
+          $(
+            `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
+          ).html(`
             <li>
                 <button class="button" data-action="activate" data-plugin-slug="${plugin_slug}">Activate</button>
             </li>
             <li>
                 <button class="button" data-action="delete" data-plugin-slug="${plugin_slug}">Delete</button>
             </li>`);
-        $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass('flip-card');
-      });
+          $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass(
+            'flip-card',
+          );
+        },
+        () => display_error_message(plugin_slug),
+      );
     return;
   }
 
@@ -224,19 +230,24 @@ jQuery(function ($) {
     window.dt_admin_shared
       .plugin_delete(plugin_slug)
       .promise()
-      .then(function (response) {
-        if (!response) {
-          display_error_message(plugin_slug);
-          return;
-        }
-        $(
-          `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
-        ).html(`
+      .then(
+        function (response) {
+          if (!response) {
+            display_error_message(plugin_slug);
+            return;
+          }
+          $(
+            `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
+          ).html(`
             <li>
                 <button class="button" data-action="install" data-plugin-slug="${plugin_slug}">Install</button>
             </li>`);
-        $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass('flip-card');
-      });
+          $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass(
+            'flip-card',
+          );
+        },
+        () => display_error_message(plugin_slug),
+      );
     return;
   }
 
@@ -244,19 +255,24 @@ jQuery(function ($) {
     window.dt_admin_shared
       .plugin_activate(plugin_slug)
       .promise()
-      .then(function (response) {
-        if (!response) {
-          display_error_message(plugin_slug);
-          return;
-        }
-        $(
-          `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
-        ).html(`
+      .then(
+        function (response) {
+          if (!response) {
+            display_error_message(plugin_slug);
+            return;
+          }
+          $(
+            `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
+          ).html(`
             <li>
                 <button class="button" data-action="deactivate" data-plugin-slug="${plugin_slug}">Deactivate</button>
             </li>`);
-        $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass('flip-card');
-      });
+          $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass(
+            'flip-card',
+          );
+        },
+        () => display_error_message(plugin_slug),
+      );
     return;
   }
   function plugin_deactivate(plugin_slug) {
@@ -264,27 +280,32 @@ jQuery(function ($) {
     window.dt_admin_shared
       .plugin_deactivate(plugin_slug)
       .promise()
-      .then(function (response) {
-        if (!response) {
-          display_error_message(plugin_slug);
-          return;
-        }
-        $(
-          `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
-        ).html(`
+      .then(
+        function (response) {
+          if (!response) {
+            display_error_message(plugin_slug);
+            return;
+          }
+          $(
+            `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
+          ).html(`
             <li>
                 <button class="button" data-action="activate" data-plugin-slug="${plugin_slug}">Activate</button>
             </li>`);
-        if (can_install_plugins) {
-          $(
-            `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
-          ).append(`
+          if (can_install_plugins) {
+            $(
+              `.plugin-card[data-slug="${plugin_slug}"] > .card-front > .action-links > .plugin-action-buttons`,
+            ).append(`
                 <li>
                 <button class="button" data-action="delete" data-plugin-slug="${plugin_slug}">Delete</button>
                 </li>`);
-        }
-        $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass('flip-card');
-      });
+          }
+          $(`.plugin-card[data-slug="${plugin_slug}"]`).removeClass(
+            'flip-card',
+          );
+        },
+        () => display_error_message(plugin_slug),
+      );
     return;
   }
 

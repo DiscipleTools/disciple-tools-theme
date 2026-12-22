@@ -132,10 +132,11 @@ class DT_Admin_Endpoints {
             // If required, update custom field default options.
             if ( in_array( $field_type, [ 'key_select', 'multi_select', 'link' ] ) ){
                 $defaults = [];
+                $current_options = DT_Posts::get_post_field_settings( $post_type, false, true )[$field_id]['default'] ?? [];
                 foreach ( $option_translations as $option ){
                     $option_key = $option['option_key'];
 
-                    if ( !empty( $option_key ) ){
+                    if ( !empty( $option_key ) && Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( $current_options, $option_key ) ){
                         $defaults[$option_key] = [];
                         if ( !empty( $custom_field['default'][$option_key]['label'] ) ) {
                             $defaults[$option_key]['label'] = $custom_field['default'][$option_key]['label'];
@@ -159,6 +160,15 @@ class DT_Admin_Endpoints {
                     }
                 }
                 $custom_field['default'] = $defaults;
+            }
+
+            foreach ( [ 'translations', 'description_translations' ] as $kind ){
+                $custom_field[$kind] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_translations( $custom_field[$kind] );
+                foreach ( is_array( $custom_field['default'] ?? null ) ? $custom_field['default'] : [] as $option_key => $option ){
+                    if ( isset( $option[$kind] ) ){
+                        $custom_field['default'][$option_key][$kind] = Disciple_Tools_Admin_Settings_Endpoints::sanitize_translations( $option[$kind] );
+                    }
+                }
             }
 
             // Persist updated custom field option translations.

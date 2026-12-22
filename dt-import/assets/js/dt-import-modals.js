@@ -231,13 +231,20 @@
                 fieldKey,
                 fieldData.options,
               )
-                .then(() => {
+                .then((failedKeys) => {
+                  failedKeys.forEach((key) => delete fieldData.options[key]);
                   this.handleFieldCreationSuccess(fieldData, fieldKey);
+                  if (failedKeys.length) {
+                    this.showModalError(
+                      `${dtImport.translations.fieldCreationError}: ${failedKeys.join(', ')}`,
+                    );
+                  }
                 })
                 .catch((error) => {
                   console.error('Error creating field options:', error);
-                  // Field was created but options failed - still show success
-                  this.handleFieldCreationSuccess(fieldData, fieldKey);
+                  this.showModalError(
+                    `${dtImport.translations.fieldCreationError} ${error.message}`,
+                  );
                 });
             } else {
               this.handleFieldCreationSuccess(fieldData, fieldKey);
@@ -278,12 +285,14 @@
             },
             body: optionData,
           },
-        );
+        ).then((response) => (response.ok ? null : optionKey));
 
         promises.push(promise);
       });
 
-      return Promise.all(promises);
+      return Promise.all(promises).then((keys) =>
+        keys.filter((key) => key !== null),
+      );
     }
 
     handleFieldCreationSuccess(fieldData, fieldKey) {

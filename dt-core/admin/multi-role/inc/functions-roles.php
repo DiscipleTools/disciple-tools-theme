@@ -379,7 +379,8 @@ function dt_multi_role_get_role_name( $role ) {
  * @return bool
  */
 function dt_multi_role_is_role_editable( $role ) {
-    return dt_multi_role_role_factory()->get_role( $role )->is_editable;
+    $role = dt_multi_role_role_factory()->get_role( $role );
+    return !empty( $role ) && $role->is_editable;
 }
 
 /**

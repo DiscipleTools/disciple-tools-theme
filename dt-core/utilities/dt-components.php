@@ -399,6 +399,10 @@ class DT_Components
 
         // Enhance file objects with URLs for preview
         $enhanced_value = array_map(function( $file ) {
+            // URLs are only ever generated from storage keys, never taken from stored values.
+            if ( is_array( $file ) ) {
+                unset( $file['url'], $file['thumbnail_url'], $file['large_thumbnail_url'] );
+            }
             $file_key = is_array( $file ) && isset( $file['key'] ) ? $file['key'] : ( is_string( $file ) ? $file : '' );
 
             if ( empty( $file_key ) ) {
@@ -407,7 +411,7 @@ class DT_Components
 
             // If already an array with all needed data, enhance with URLs (always regenerate to refresh expired presigned URLs)
             if ( is_array( $file ) ) {
-                $file_type = $file['type'] ?? '';
+                $file_type = is_string( $file['type'] ?? '' ) ? $file['type'] ?? '' : '';
 
                 // Add file URL
                 if ( DT_Storage_API::is_enabled() ) {
