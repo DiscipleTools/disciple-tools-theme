@@ -240,7 +240,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
         $has_all_access = current_user_can( 'dt_all_access_' . $post_type ) || current_user_can( 'view_project_metrics' );
 
         if ( $this->base_slug === 'records' ) {
-            if ( !$has_all_access ) {
+            if ( !$has_all_access || !$this->can_filter_all_records_by( $post_type, $query ) ) {
                 return new WP_Error( __METHOD__, 'You do not have permission for this.', [ 'status' => 403 ] );
             }
             return $query;
@@ -249,10 +249,28 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
         if ( !current_user_can( 'access_' . $post_type ) ) {
             return new WP_Error( __METHOD__, 'You do not have permission for this.', [ 'status' => 403 ] );
         }
-        if ( !$has_all_access ) {
+        if ( !$has_all_access || !$this->can_filter_all_records_by( $post_type, $query ) ) {
             $query['shared_with'] = [ 'me' ];
         }
         return $query;
+    }
+
+    /**
+     * Whether the current user may run this query on all records. A match on a name, text or contact detail would reveal
+     * it for records the user can't view.
+     */
+    private function can_filter_all_records_by( $post_type, $query ): bool {
+        if ( DT_Posts::can_view_all( $post_type ) || !is_array( $query ) ) {
+            return true;
+        }
+        $field_settings = DT_Posts::get_post_field_settings( $post_type );
+        foreach ( $query as $key => $value ) {
+            $is_text = $key === 'name' || in_array( $field_settings[$key]['type'] ?? '', [ 'text', 'textarea', 'communication_channel', 'link' ], true );
+            if ( is_string( $key ) && $is_text || is_array( $value ) && !$this->can_filter_all_records_by( $post_type, $value ) ) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
