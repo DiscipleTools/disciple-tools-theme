@@ -1182,7 +1182,7 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         public function box_levels() {
             global $wpdb;
             $location_grid_count = $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->dt_location_grid" );
-            $disabled = $location_grid_count > 386000;
+            $disabled = $location_grid_count > self::FULL_GRID_MIN_COUNT;
 
             ?>
             <!-- Box -->
@@ -1365,6 +1365,9 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
 
             return true;
         }
+        // The full location grid has a few more standard locations than this.
+        const FULL_GRID_MIN_COUNT = 386000;
+
         public function retrieve_grid_file( $file_name ) {
             $dir = wp_upload_dir();
             $mirror_source = dt_get_theme_data_url();
@@ -1424,8 +1427,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
 
                 $zip = new ZipArchive();
                 if ( $zip->open( $local_zip_path ) === true ) {
-                    $zip->extractTo( $local_download_dir_path );
+                    $extracted = $zip->extractTo( $local_download_dir_path );
                     $zip->close();
+                    if ( !$extracted && file_exists( $local_unzipped_path ) ) {
+                        unlink( $local_unzipped_path );
+                    }
                 } else {
                     error_log( 'Error :- Unable to open the Zip File' );
                 }
@@ -1452,6 +1458,12 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                     error_log( 'Error :- '.curl_error( $ch_start ) );
                 }
                 curl_close( $ch_start );
+                fclose( $zip_resource );
+                if ( !$page ) {
+                    // an interrupted download leaves part of the file
+                    unlink( $local_unzipped_path );
+                    return new WP_Error( __METHOD__, 'Failed to download ' . $file_name );
+                }
             }
 
             clearstatcache();
@@ -1515,6 +1527,8 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         public function process_step_15() {
             dt_write_log( __METHOD__ );
             global $wpdb;
+            // the step can run again after an interruption
+            $wpdb->query( "DELETE FROM {$wpdb->prefix}dt_location_grid_upgrade WHERE grid_id >= 1000000000" );
             $copied = $wpdb->query("
                 INSERT INTO {$wpdb->prefix}dt_location_grid_upgrade
                 SELECT * FROM $wpdb->dt_location_grid WHERE grid_id >= 1000000000
@@ -1532,8 +1546,9 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             $old_table = $wpdb->prefix . 'dt_location_grid_old';
             // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             $new_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table`" );
+            $new_standard_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table` WHERE grid_id < 1000000000" );
             $live_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$wpdb->dt_location_grid`" );
-            if ( !$new_count || $new_count < $live_count ){
+            if ( $new_standard_count <= self::FULL_GRID_MIN_COUNT || $new_count < $live_count ){
                 return new WP_Error( __METHOD__, 'The new location grid is incomplete, so the current one was not replaced.' );
             }
             $has_live_table = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->dt_location_grid ) ) );
