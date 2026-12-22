@@ -697,8 +697,9 @@ Thanks!', 'disciple_tools' );
             'ts_base' => ''
         ];
         $post_id = isset( $post['ID'] ) ? $post['ID'] : get_the_ID();
-        $sys_type = $user_id ? 'wp_user' : 'post';
-        $record_id = $user_id ? $user_id : $post_id;
+        $is_user_app = ( $app['post_type'] ?? '' ) === 'user' && $user_id;
+        $sys_type = $is_user_app ? 'wp_user' : 'post';
+        $record_id = $is_user_app ? $user_id : $post_id;
 
         // Determine if the active magic link plugin version supports expiration helpers
         $magic_link_expiration_supported = (

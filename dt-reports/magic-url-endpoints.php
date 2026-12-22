@@ -229,8 +229,8 @@ class Disciple_Tools_Magic_Endpoints
         }
 
         return [
-            'total_unsent' => ( ! empty( $success ) ) ? count( $errors ) : 0,
-            'total_sent' => ( ! empty( $success ) ) ? count( $success ) : 0,
+            'total_unsent' => count( $errors ),
+            'total_sent' => count( $success ),
             'errors' => $errors,
             'success' => $success
         ];
