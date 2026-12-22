@@ -567,6 +567,15 @@ class DT_Duplicate_Checker_And_Merging {
         if ( is_wp_error( $restricted ) ) {
             return $restricted;
         }
+        $post_settings = DT_Posts::get_post_settings( $post_type );
+        $existing_connections = [];
+        foreach ( $post_settings['connection_types'] as $connection_type ) {
+            $existing_connections[ $connection_type ] = array_merge( $primary_post[ $connection_type ] ?? [], $archiving_post[ $connection_type ] ?? [] );
+        }
+        $allowed_connections = DT_Posts::check_new_connection_permissions( $post_settings, $args, $existing_connections );
+        if ( is_wp_error( $allowed_connections ) ) {
+            return $allowed_connections;
+        }
         if ( !empty( $archiving_post['corresponds_to_user'] ) && !DT_Posts::can_link_users() ) {
             return new WP_Error( __METHOD__, 'You do not have permission to archive a contact that is linked to a user', [ 'status' => 403 ] );
         }
