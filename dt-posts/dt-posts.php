@@ -525,6 +525,7 @@ class DT_Posts extends Disciple_Tools_Posts {
      * @param array $fields
      * @param bool $silent
      * @param bool $check_permissions
+     * @param array $args do_not_overwrite_existing_fields: bool, before_save: Closure that can return a WP_Error to stop the save
      *
      * @return array|WP_Error
      */
@@ -595,6 +596,14 @@ class DT_Posts extends Disciple_Tools_Posts {
 
         if ( $check_permissions ){
             $potential_error = self::check_new_connection_permissions( $post_settings, $fields, $existing_post );
+            if ( is_wp_error( $potential_error ) ){
+                return $potential_error;
+            }
+        }
+
+        // Runs after the checks and before the first change. Only accepts a Closure, so it can't come from a request.
+        if ( ( $args['before_save'] ?? null ) instanceof Closure ){
+            $potential_error = $args['before_save']();
             if ( is_wp_error( $potential_error ) ){
                 return $potential_error;
             }
