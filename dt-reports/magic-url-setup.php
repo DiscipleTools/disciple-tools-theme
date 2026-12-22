@@ -680,6 +680,9 @@ Thanks!', 'disciple_tools' );
             $key = (string) $user_app_key;
         } elseif ( !is_wp_error( $post ) && isset( $post[$meta_key] ) ){
             $key = $post[$meta_key];
+        } elseif ( Disciple_Tools_Users::is_contact_app_switched_off( (int) get_the_ID(), $meta_key ) ){
+            $key = '';
+            $enabled = false;
         } else {
             $key = dt_create_unique_key();
             update_post_meta( get_the_ID(), $meta_key, $key );
@@ -786,7 +789,7 @@ Thanks!', 'disciple_tools' );
             </summary>
             <div class="app-content">
                 <div class="section-app-links <?php echo esc_attr( $meta_key ); ?>">
-                    <?php if ( $app['post_type'] === 'user' ): ?>
+                    <?php if ( $app['post_type'] === 'user' || !$enabled ): ?>
                         <p><?php echo esc_html__( 'This app is not yet activated for this user. Enable the app to generate a link.', 'disciple_tools' ) ?></p>
                         <div class="app-content-header">
                             <div class="app-activation">

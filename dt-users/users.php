@@ -1077,6 +1077,15 @@ class Disciple_Tools_Users
     }
 
     /**
+     * Whether the user of this contact switched a contact app off. Its link isn't created again until it is switched on.
+     */
+    public static function is_contact_app_switched_off( int $contact_id, string $app_key ): bool {
+        $user_id = (int) get_post_meta( $contact_id, 'corresponds_to_user', true );
+        return $user_id && self::is_contact_app( $app_key ) && get_user_option( $app_key, $user_id ) === '0'
+            && empty( get_post_meta( $contact_id, $app_key, true ) );
+    }
+
+    /**
      * Whether a key can be switched on and off for a user: a registered user or contact app, or a key a plugin declares.
      */
     public static function is_user_app_key( $app_key ): bool {
@@ -1123,7 +1132,12 @@ class Disciple_Tools_Users
             if ( isset( $contact ) ) {
                 delete_post_meta( $contact, $preference_key );
             }
-            $status = delete_user_option( $user_id, $preference_key ) || $is_contact_app;
+            if ( $is_contact_app ) {
+                update_user_option( $user_id, $preference_key, '0' );
+                $status = true;
+            } else {
+                $status = delete_user_option( $user_id, $preference_key );
+            }
             $action = 'removed';
         }
 

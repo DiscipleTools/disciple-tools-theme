@@ -652,7 +652,7 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
         }
 
         /**
-         * Get the magic url link for a past
+         * Get the magic url link for a past. Empty when the user of a contact switched the app off.
          *
          * @param $post_type
          * @param $post_id
@@ -664,6 +664,9 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
         public static function get_link_url_for_post( $post_type, $post_id, $magic_url_root, $magic_url_type, $action = null ): string{
             $key_name = self::get_public_key_meta_key( $magic_url_root, $magic_url_type );
             $key = get_post_meta( $post_id, $key_name, true );
+            if ( empty( $key ) && Disciple_Tools_Users::is_contact_app_switched_off( (int) $post_id, $key_name ) ){
+                return '';
+            }
             if ( empty( $key ) ){
                 $key = dt_create_unique_key();
                 update_post_meta( $post_id, $key_name, $key );

@@ -146,6 +146,11 @@ class Disciple_Tools_Magic_Endpoints
                 }
             }
 
+            if ( Disciple_Tools_Users::is_contact_app_switched_off( (int) $post_id, $meta_key ) ) {
+                $errors[$post_id] = 'app not enabled for this user';
+                continue;
+            }
+
             // check if email exists to send to
             $emails = [];
             if ( isset( $params['email'] ) && ! empty( $params['email'] ) ){
