@@ -346,7 +346,7 @@ class Disciple_Tools_Users
                 //extra information for the dispatcher
                 if ( current_user_can( 'dt_all_access_contacts' ) && !$get_all ){
                     $workload_status = get_user_option( 'workload_status', $user->ID );
-                    if ( $workload_status && isset( $workload_status_options[ $workload_status ]['color'] ) ) {
+                    if ( $workload_status && is_string( $workload_status ) && isset( $workload_status_options[ $workload_status ]['color'] ) ) {
                         $u['status_color'] = $workload_status_options[$workload_status]['color'];
                     }
                     $u['update_needed'] = $update_needed['user-' . $user->ID] ?? 0;
@@ -1543,7 +1543,7 @@ class Disciple_Tools_Users
         $options  = dt_get_site_custom_lists()['user_workload_status'] ?? [];
 
         $workload_response = [];
-        if ( isset( $options[ $workload ] ) ) {
+        if ( is_string( $workload ) && isset( $options[ $workload ] ) ) {
             $workload_response       = $options[ $workload ];
             $workload_response['id'] = $workload;
         }
