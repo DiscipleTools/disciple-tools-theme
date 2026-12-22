@@ -142,13 +142,7 @@ jQuery(document).ready(function ($) {
          */
 
         if (api_data && parseInt(api_data['total_hits']) > 0) {
-          // Reverse sort order so as to ensure names appear up top!
-          let results = sort_hits(remove_duplicate_hits(api_data['hits']), {
-            meta_hit: [],
-            comment_hit: [],
-            post_hit: [],
-            status_hit: [],
-          });
+          let results = sort_hits(remove_duplicate_hits(api_data['hits']));
           let total_hits = calculate_total_hits(results);
 
           // Update global hits count
@@ -170,13 +164,13 @@ jQuery(document).ready(function ($) {
             );
 
           // Insert latest finds...!
+          let load_more_row = current_section_head.closest('tr');
           results[0]['posts'].forEach(function (post) {
-            current_section_head
-              .closest('tr')
-              .after(build_result_table_row(post))
-              .next('tr')
-              .slideDown('fast');
+            load_more_row.before(build_result_table_row(post));
           });
+          if (!has_more_results(results[0])) {
+            load_more_row.hide();
+          }
         } else {
           // Hide more search option when there are no further hits to be returned.
           evt.target.style.display = 'none';
@@ -271,37 +265,37 @@ jQuery(document).ready(function ($) {
       '<table class="advanced-search-modal-results-table" style="border-spacing: 0px 5px !important; border-collapse: separate;"><tbody>';
     results.forEach(function (result) {
       results_html += '<tr>';
-
       results_html +=
-        '<td class="advanced-search-modal-results-table-section-head-options">';
-      if (result?.remaining_count > 0 || result?.has_more === true) {
-        results_html +=
-          '<a class="advanced-search-modal-results-table-row-section-head-load-more button hollow">' +
-          window.SHAREDFUNCTIONS.escapeHTML(fetch_more_text) +
-          '</a>';
-      }
-      results_html += '</td>';
-
-      results_html +=
-        '<td class="advanced-search-modal-results-table-section-head-post-type">';
+        '<td colspan="2" class="advanced-search-modal-results-table-section-head-post-type">';
       results_html +=
         '<b>' +
         window.SHAREDFUNCTIONS.escapeHTML(result['post_type_label_singular']) +
         '</b></td>';
-      results_html +=
-        '<input type="hidden" id="advanced-search-modal-results-table-row-section-head-hidden-offset" value="' +
-        window.SHAREDFUNCTIONS.escapeHTML(result['offset']) +
-        '">';
-      results_html +=
-        '<input type="hidden" id="advanced-search-modal-results-table-row-section-head-hidden-post-type" value="' +
-        window.SHAREDFUNCTIONS.escapeHTML(result['post_type']) +
-        '">';
-      results_html += '</td>';
       results_html += '</tr>';
 
       result['posts'].forEach(function (post) {
         results_html += build_result_table_row(post);
       });
+
+      if (has_more_results(result)) {
+        results_html += '<tr>';
+        results_html +=
+          '<td colspan="2" class="advanced-search-modal-results-table-section-head-options">';
+        results_html +=
+          '<a class="advanced-search-modal-results-table-row-section-head-load-more button hollow">' +
+          window.SHAREDFUNCTIONS.escapeHTML(fetch_more_text) +
+          '</a>';
+        results_html +=
+          '<input type="hidden" id="advanced-search-modal-results-table-row-section-head-hidden-offset" value="' +
+          window.SHAREDFUNCTIONS.escapeHTML(result['offset']) +
+          '">';
+        results_html +=
+          '<input type="hidden" id="advanced-search-modal-results-table-row-section-head-hidden-post-type" value="' +
+          window.SHAREDFUNCTIONS.escapeHTML(result['post_type']) +
+          '">';
+        results_html += '</td>';
+        results_html += '</tr>';
+      }
     });
     results_html += '</tbody></table>';
 
@@ -316,6 +310,10 @@ jQuery(document).ready(function ($) {
       results_div.html(results_html);
       callback();
     });
+  }
+
+  function has_more_results(result) {
+    return result?.remaining_count > 0 || result?.has_more === true;
   }
 
   function build_result_table_row(post) {
