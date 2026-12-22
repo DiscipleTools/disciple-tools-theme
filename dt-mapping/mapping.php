@@ -446,6 +446,9 @@ if ( ! class_exists( 'DT_Mapping_Module' ) ) {
 
             $params = $request->get_params();
             $grid_id = $params['grid_id'];
+            if ( !DT_Mapping_Module_Admin::can_change_location( $grid_id ) ) {
+                return new WP_Error( __METHOD__, 'Only network administrators can change locations shared by all sites.', [ 'status' => 403 ] );
+            }
 
             // Check if grid_id is a custom geo
             global $wpdb;

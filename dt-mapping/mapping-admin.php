@@ -183,9 +183,33 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             DT_Mapping_Module::instance()->drilldown_script();
         }
 
+        /**
+         * Whether the current user may change the location grid itself. A grid shared by all sites of a network belongs to
+         * the network administrators.
+         */
+        public static function can_change_grid(): bool {
+            return !apply_filters( 'dt_using_multisite_location_grid_table', false ) || is_super_admin();
+        }
+
+        /**
+         * Whether the current user may change a location: any location of the site's own grid, or on a shared grid the
+         * locations this site added. The name is compared because the ID of a deleted location is used again.
+         */
+        public static function can_change_location( $grid_id ): bool {
+            if ( self::can_change_grid() ) {
+                return true;
+            }
+            global $wpdb;
+            $added_name = get_option( 'dt_added_shared_locations', [] )[ (int) $grid_id ] ?? null;
+            return $added_name !== null && $added_name === $wpdb->get_var( $wpdb->prepare( "SELECT name FROM $wpdb->dt_location_grid WHERE grid_id = %d", $grid_id ) );
+        }
+
         public function process_rest_edits( $params ) {
             if ( isset( $params['key'] ) && isset( $params['grid_id'] ) ) {
                 $grid_id = (int) sanitize_key( wp_unslash( $params['grid_id'] ) );
+                if ( $params['key'] !== 'sub_location' && !self::can_change_location( $grid_id ) ) {
+                    return new WP_Error( __METHOD__, 'Only network administrators can change locations shared by all sites.', [ 'status' => 403 ] );
+                }
                 $value = false;
                 if ( isset( $params['value'] ) ) {
                     $value = sanitize_text_field( wp_unslash( $params['value'] ) );
@@ -304,6 +328,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                         $latitude = !empty( $params['value']['latitude'] ) ? sanitize_text_field( wp_unslash( $params['value']['latitude'] ) ) : null;
 
                         $custom_grid_id = $this->add_sublocation_under_location_grid( $grid_id, $name, $population, $longitude, $latitude );
+                        if ( !is_wp_error( $custom_grid_id ) && apply_filters( 'dt_using_multisite_location_grid_table', false ) ) {
+                            $added = get_option( 'dt_added_shared_locations', [] );
+                            $added[ (int) $custom_grid_id ] = $name;
+                            update_option( 'dt_added_shared_locations', $added );
+                        }
 
                         return [
                                 'name' => $name,
@@ -1199,6 +1228,8 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                         <hr>
                       <?php if ( $disabled ) : ?>
                           <p><strong>All lower levels are already installed</strong></p>
+                      <?php elseif ( !self::can_change_grid() ) : ?>
+                          <p><strong>This location grid is shared by all sites. Only network administrators can install more levels.</strong></p>
                       <?php else : ?>
                         <p><a class="button" id="upgrade_button" href="<?php echo esc_url( trailingslashit( admin_url() ) ) ?>admin.php?page=<?php echo esc_attr( $this->token ) ?>&tab=levels&loop=true&start_nonce=<?php echo esc_attr( wp_create_nonce( 'dt_levels_upgrade' ) ) ?>" disabled="true">Upgrade Away!</a></p>
                         <p id="show_message">LEAVE THIS PAGE OPEN UNTIL YOU SEE "FINISHED"</p>
@@ -1244,6 +1275,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
         }
 
         public function run_loop( $step ){
+            if ( !self::can_change_grid() ) {
+                echo esc_html( 'Only network administrators can change locations shared by all sites.' );
+                $this->stop_waiting();
+                return;
+            }
             $func = 'process_step_' . $step;
             $result = false;
             if ( method_exists( $this, $func ) ){
@@ -2876,7 +2912,9 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             global $wpdb;
             // drop tables
             $wpdb->dt_location_grid = apply_filters( 'dt_location_grid_table', $wpdb->prefix . 'dt_location_grid' );
-            $wpdb->query( "DROP TABLE IF EXISTS $wpdb->dt_location_grid" );
+            if ( self::can_change_grid() ) {
+                $wpdb->query( "DROP TABLE IF EXISTS $wpdb->dt_location_grid" );
+            }
 
             // delete
             delete_option( 'dt_mapping_module_migration_lock' );
