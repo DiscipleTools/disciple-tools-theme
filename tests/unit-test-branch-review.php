@@ -153,6 +153,16 @@ class Branch_Review_Test extends WP_UnitTestCase {
         [ $many, $hidden ] = $count( $ids );
         $this->assertSame( $few, $many );
         $this->assertEqualsCanonicalizing( array_slice( $ids, 1 ), $hidden );
+
+        $ids[] = $this->record( $this->owner );
+        $ids[] = $this->record( $this->owner, [], 'groups' );
+        foreach ( [ $this->owner, $this->viewer, $this->user( 'registered', [] ) ] as $user_id ) {
+            wp_set_current_user( $user_id );
+            $expected = array_filter( $ids, function ( $id ) {
+                return DT_Posts::can_view( 'contacts', $id );
+            } );
+            $this->assertEqualsCanonicalizing( $expected, DT_Posts::get_viewable_ids( 'contacts', $ids ) );
+        }
     }
 
     public function test_app_key_migration_keeps_unknown_apps_and_stops_on_errors() {

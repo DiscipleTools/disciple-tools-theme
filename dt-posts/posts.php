@@ -2638,25 +2638,44 @@ class Disciple_Tools_Posts
             AND pm.meta_value IN ( 'personal', 'placeholder' )
             AND pm.post_id IN ( $ids_sql )
         " ) );
-        if ( empty( $private_ids ) || self::can_view_all( 'contacts' ) ) {
-            return [];
-        }
-        // the same rules as can_view(), without its queries for every record
-        $private_ids_sql = dt_array_to_sql( $private_ids, true );
-        $shared_ids = array_flip( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "
-            SELECT post_id FROM $wpdb->dt_share WHERE user_id = %d AND post_id IN ( $private_ids_sql )
-        ", get_current_user_id() ) ) ) );
         // phpcs:enable
-        $hidden_ids = [];
-        foreach ( array_chunk( $private_ids, 1000 ) as $chunk ) {
+        return array_values( array_diff( $private_ids, self::get_viewable_ids( 'contacts', $private_ids ) ) );
+    }
+
+    /**
+     * From a list of record IDs of one type, those the current user can view. The same rules as can_view(), with a few
+     * queries for the whole list instead of some for every record.
+     *
+     * @param string $post_type
+     * @param array $ids
+     * @return int[]
+     */
+    public static function get_viewable_ids( string $post_type, array $ids ): array {
+        global $wpdb;
+        $ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+        $viewable_ids = [];
+        foreach ( array_chunk( $ids, 1000 ) as $chunk ) {
             _prime_post_caches( $chunk, false );
+            $chunk = array_filter( $chunk, function ( $id ) use ( $post_type ) {
+                return get_post_type( $id ) === $post_type;
+            } );
+            if ( empty( $chunk ) || self::can_view_all( $post_type ) ) {
+                $viewable_ids = array_merge( $viewable_ids, $chunk );
+                continue;
+            }
+            $chunk_sql = dt_array_to_sql( $chunk, true );
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $shared_ids = array_flip( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "
+                SELECT post_id FROM $wpdb->dt_share WHERE user_id = %d AND post_id IN ( $chunk_sql )
+            ", get_current_user_id() ) ) ) );
+            // phpcs:enable
             foreach ( $chunk as $id ) {
-                if ( !isset( $shared_ids[$id] ) && !apply_filters( 'dt_can_view_permission', false, $id, 'contacts' ) ) {
-                    $hidden_ids[] = $id;
+                if ( isset( $shared_ids[$id] ) || apply_filters( 'dt_can_view_permission', false, $id, $post_type ) ) {
+                    $viewable_ids[] = $id;
                 }
             }
         }
-        return $hidden_ids;
+        return $viewable_ids;
     }
 
     /**

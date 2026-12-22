@@ -88,12 +88,18 @@ class DT_User_Metrics {
                 LIMIT %d, 200
             ", $user_id, $offset ) );
             //phpcs:enable
+            $new_ids = [];
             foreach ( $rows as $a ) {
-                $id = (int) $a->object_id;
-                if ( !isset( $viewable[$id] ) ) {
-                    $viewable[$id] = !in_array( $a->post_type, $dt_post_types, true ) || DT_Posts::can_view( $a->post_type, $id );
+                if ( in_array( $a->post_type, $dt_post_types, true ) && !isset( $viewable[$a->object_id] ) ) {
+                    $viewable[$a->object_id] = false;
+                    $new_ids[$a->post_type][] = (int) $a->object_id;
                 }
-                if ( $viewable[$id] ) {
+            }
+            foreach ( $new_ids as $post_type => $ids ) {
+                $viewable = array_fill_keys( DT_Posts::get_viewable_ids( $post_type, $ids ), true ) + $viewable;
+            }
+            foreach ( $rows as $a ) {
+                if ( $viewable[$a->object_id] ?? true ) {
                     $user_activity[] = $a;
                 }
             }
