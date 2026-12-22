@@ -37,6 +37,7 @@ class Branch_Review_Test extends WP_UnitTestCase {
     }
 
     public function apps( $types ) {
+        $types['test_app']['contact'] = [ 'root' => 'test_app', 'type' => 'contact', 'meta_key' => 'test_app_contact_magic_key', 'post_type' => 'contacts', 'name' => 'App', 'actions' => [] ];
         $types['test_app']['user'] = [ 'root' => 'test_app', 'type' => 'user', 'meta_key' => 'test_app_user_magic_key', 'post_type' => 'user', 'name' => 'App', 'actions' => [] ];
         return $types;
     }
@@ -270,7 +271,7 @@ class Branch_Review_Test extends WP_UnitTestCase {
 
     public function test_error_log_action_in_any_case() {
         wp_set_current_user( $this->owner );
-        foreach ( [ 'error_log', 'ERROR_LOG', ' Error_Log ' ] as $action ) {
+        foreach ( [ 'error_log', 'ERROR_LOG', ' Error_Log ', "\u{e9}rror_log" ] as $action ) {
             $this->assertSame( 400, $this->send( 'POST', '/dt-core/v1/activity', [ 'action' => $action ] )->get_status() );
         }
     }
@@ -327,8 +328,9 @@ class Branch_Review_Test extends WP_UnitTestCase {
             "option_description_$html" => 'Bad',
             'delete_option' => $html,
             'field_option_<19' => 'Under 19',
+            'restore_option' => '&lt;19',
         ] );
-        $this->assertSame( [ '<19' => [ 'label' => 'Under 19' ] ], get_option( 'dt_field_customizations' )['contacts']['age']['default'] );
+        $this->assertSame( [ '<19' => [ 'label' => 'Under 19', 'deleted' => false ] ], get_option( 'dt_field_customizations' )['contacts']['age']['default'] );
     }
 
     public function test_translations_of_a_yes_no_field() {
@@ -365,5 +367,84 @@ class Branch_Review_Test extends WP_UnitTestCase {
         update_option( 'dt_storage_connection', [ 'network_disabled' => true ] );
         $this->assertFalse( DT_Storage_API::is_enabled() );
         $this->assertTrue( DT_Storage_API::uses_network_connection() );
+    }
+
+    public function test_merge_keeps_one_private_value_per_user() {
+        $primary = $this->record( $this->owner );
+        $archived = $this->record( $this->owner );
+        DT_Posts::update_post( 'contacts', $primary, [ 'test_private_text' => 'primary' ] );
+        DT_Posts::update_post( 'contacts', $archived, [ 'test_private_text' => 'archived' ] );
+        $this->assertNotWPError( DT_Duplicate_Checker_And_Merging::merge_posts( 'contacts', $primary, $archived, [] ) );
+        global $wpdb;
+        $values = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM $wpdb->dt_post_user_meta WHERE post_id = %d AND meta_key = 'test_private_text'", $primary ) );
+        $this->assertSame( [ 'primary' ], $values );
+    }
+
+    public function test_contact_app_stays_off() {
+        $key = 'test_app_contact_magic_key';
+        $contact_id = $this->record( $this->owner, [ 'type' => 'user' ] );
+        update_post_meta( $contact_id, 'corresponds_to_user', $this->owner );
+        update_user_option( $this->owner, 'corresponds_to_contact', $contact_id );
+        $link = function () use ( $contact_id ) {
+            return DT_Magic_URL::get_link_url_for_post( 'contacts', $contact_id, 'test_app', 'contact' );
+        };
+        $this->assertNotSame( '', $link() );
+        $this->assertSame( 'removed', Disciple_Tools_Users::app_switch( $this->owner, $key )['response'] );
+        $this->assertSame( '', $link() );
+        $this->assertSame( '', get_post_meta( $contact_id, $key, true ) );
+        $new_key = Disciple_Tools_Users::app_switch( $this->owner, $key )['response'];
+        $this->assertStringEndsWith( $new_key, untrailingslashit( $link() ) );
+        $this->assertSame( $new_key, Disciple_Tools_Users::get_app_key( $this->owner, $key ) );
+    }
+
+    public function test_shared_location_grid_belongs_to_network_administrators() {
+        if ( !is_multisite() ) {
+            $this->markTestSkipped( 'Multisite only.' );
+        }
+        require_once get_template_directory() . '/dt-mapping/mapping-admin.php';
+        global $wpdb;
+        $grid_id = (int) $wpdb->get_var( "SELECT MIN(grid_id) FROM $wpdb->dt_location_grid" );
+        if ( !$grid_id ) {
+            $grid_id = 1;
+            $wpdb->insert( $wpdb->dt_location_grid, [ 'grid_id' => 1, 'name' => 'World', 'alt_name' => 'World', 'level' => -3 ] );
+        }
+        wp_set_current_user( $this->user( 'dt_admin', [ 'manage_dt' ] ) );
+        $admin = DT_Mapping_Module_Admin::instance();
+        $rename = function ( $id, $name ) use ( $admin ) {
+            return $admin->process_rest_edits( [ 'key' => 'name', 'grid_id' => $id, 'value' => $name ] );
+        };
+        $this->assertTrue( $rename( $grid_id, 'Own grid' ) );
+        add_filter( 'dt_using_multisite_location_grid_table', '__return_true' );
+        $this->assertWPError( $rename( $grid_id, 'Shared grid' ) );
+        $added = $admin->process_rest_edits( [ 'key' => 'sub_location', 'grid_id' => $grid_id, 'value' => [ 'name' => 'Added' ] ] );
+        $this->assertTrue( $rename( $added['grid_id'], 'Added here' ) );
+        $wpdb->update( $wpdb->dt_location_grid, [ 'name' => 'Of another site' ], [ 'grid_id' => $added['grid_id'] ] );
+        $this->assertFalse( DT_Mapping_Module_Admin::can_change_location( $added['grid_id'] ) );
+        ob_start();
+        $admin->run_loop( 1 );
+        $this->assertStringContainsString( 'Only network administrators', ob_get_clean() );
+        remove_filter( 'dt_using_multisite_location_grid_table', '__return_true' );
+    }
+
+    public function test_map_points_only_by_select_fields() {
+        require_once get_template_directory() . '/dt-metrics/charts-base.php';
+        require_once get_template_directory() . '/dt-metrics/records/dynamic-records-map.php';
+        wp_set_current_user( $this->viewer );
+        $map = ( new ReflectionClass( 'DT_Metrics_Dynamic_Records_Map' ) )->newInstanceWithoutConstructor();
+        $has_response = function ( $key, $type ) use ( $map ) {
+            $request = new WP_REST_Request( 'POST', '/' );
+            $request->set_body_params( [ 'post_type' => 'contacts', 'slug' => 'records', 'field_key' => $key, 'field_type' => $type, 'field_values' => [ 'x' ] ] );
+            return !empty( $map->post_type_geojson( $request )['response'] );
+        };
+        $this->assertFalse( $has_response( 'contact_phone_a1b', 'key_select' ) );
+        $this->assertFalse( $has_response( 'contact_phone', 'multi_select' ) );
+        $this->assertTrue( $has_response( 'overall_status', 'key_select' ) );
+    }
+
+    public function test_readded_user_gets_the_contact_link_back() {
+        $contact_id = $this->record( $this->owner, [ 'type' => 'user' ] );
+        update_user_option( $this->owner, 'corresponds_to_contact', $contact_id );
+        DT_User_Hooks_And_Configuration::user_register_hook( $this->owner );
+        $this->assertSame( (string) $this->owner, get_post_meta( $contact_id, 'corresponds_to_user', true ) );
     }
 }
