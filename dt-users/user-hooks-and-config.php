@@ -140,6 +140,8 @@ class DT_User_Hooks_And_Configuration {
         if ( isset( $_REQUEST['action'] ) && 'adduser' == $_REQUEST['action'] ) {
             check_admin_referer( 'add-user', '_wpnonce_add-user' );
         }
+        // the name and language of a user who is on other sites already are theirs
+        $is_new_user = !is_multisite() || count( get_blogs_of_user( $user_id ) ) <= 1;
         if ( dt_is_rest() ){
             $data = json_decode( WP_REST_Server::get_raw_data(), true );
 
@@ -151,12 +153,14 @@ class DT_User_Hooks_And_Configuration {
                 ], false, false );
                 if ( !is_wp_error( $contact ) ){
                     update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
-                    $user = get_user_by( 'id', $user_id );
-                    $user->display_name = $contact['title'];
-                    wp_update_user( $user );
+                    if ( $is_new_user ){
+                        $user = get_user_by( 'id', $user_id );
+                        $user->display_name = $contact['title'];
+                        wp_update_user( $user );
+                    }
                 }
             }
-            if ( isset( $data['locale'] ) && !empty( $data['locale'] ) ){
+            if ( $is_new_user && isset( $data['locale'] ) && !empty( $data['locale'] ) ){
                 $locale = $data['locale'];
                 switch_to_locale( $locale );
                 $user = get_user_by( 'id', $user_id );
@@ -172,16 +176,18 @@ class DT_User_Hooks_And_Configuration {
             ], false, false );
             if ( !is_wp_error( $contact ) ){
                 update_user_option( $user_id, 'corresponds_to_contact', $corresponds_to_contact );
-                $user = get_user_by( 'id', $user_id );
-                $user->display_name = $contact['title'];
-                wp_update_user( $user );
+                if ( $is_new_user ){
+                    $user = get_user_by( 'id', $user_id );
+                    $user->display_name = $contact['title'];
+                    wp_update_user( $user );
+                }
             }
         }
         $corresponds_to_contact = get_user_option( 'corresponds_to_contact', $user_id );
         if ( empty( $corresponds_to_contact ) ){
             Disciple_Tools_Users::create_contact_for_user( $user_id );
         }
-        if ( isset( $_POST['dt_locale'] ) ) {
+        if ( $is_new_user && isset( $_POST['dt_locale'] ) ) {
             $userdata = get_user_by( 'id', $user_id );
 
             if ( $_POST['dt_locale'] === '' ) {
