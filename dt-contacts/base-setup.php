@@ -664,7 +664,7 @@ class DT_Contacts_Base {
                     'meta_value' => true
                 ] );
                 foreach ( $following_all as $user ){
-                    if ( !in_array( $user->ID, $users_to_notify ) ){
+                    if ( user_can( $user, 'dt_all_access_contacts' ) && !in_array( $user->ID, $users_to_notify ) ){
                         $users_to_notify[] = $user->ID;
                     }
                 }

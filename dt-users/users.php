@@ -974,10 +974,11 @@ class Disciple_Tools_Users
     }
 
     /**
-     * Whether a user may toggle this user meta key: a notification channel, following all records, or a key a plugin declares.
+     * Whether the current user may toggle this user meta key: a notification channel, following all contacts for those
+     * who can see them all, or a key a plugin declares.
      */
     public static function is_preference_key( $key ): bool {
-        $keys = [ 'dt_follow_all' ];
+        $keys = current_user_can( 'dt_all_access_contacts' ) ? [ 'dt_follow_all' ] : [];
         $notifications = dt_get_site_notification_defaults();
         foreach ( array_keys( $notifications['types'] ?? [] ) as $type ) {
             foreach ( array_keys( $notifications['channels'] ?? [] ) as $channel ) {
