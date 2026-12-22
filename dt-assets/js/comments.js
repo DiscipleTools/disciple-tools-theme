@@ -691,6 +691,26 @@ jQuery(document).ready(function ($) {
     minChars: 0,
   });
 
+  // Submit with Ctrl+Enter or Cmd+Enter, unless the key press selected a mention.
+  $('#comment-input, #comment-to-edit').on('keydown', function (e) {
+    if (
+      e.key !== 'Enter' ||
+      !(e.ctrlKey || e.metaKey) ||
+      e.isDefaultPrevented()
+    ) {
+      return;
+    }
+    e.preventDefault();
+    const button = $(
+      this.id === 'comment-input'
+        ? '#add-comment-button'
+        : '#confirm-comment-edit',
+    );
+    if (!button.hasClass('loading')) {
+      button.trigger('click');
+    }
+  });
+
   let getMentionedUsers = (callback) => {
     $('textarea.mention').mentionsInput('getMentions', function (data) {
       callback(data);
