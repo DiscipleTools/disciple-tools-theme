@@ -2633,10 +2633,25 @@ class Disciple_Tools_Posts
             AND pm.meta_value IN ( 'personal', 'placeholder' )
             AND pm.post_id IN ( $ids_sql )
         " ) );
+        if ( empty( $private_ids ) || self::can_view_all( 'contacts' ) ) {
+            return [];
+        }
+        // the same rules as can_view(), without its queries for every record
+        $private_ids_sql = dt_array_to_sql( $private_ids, true );
+        $shared_ids = array_flip( array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "
+            SELECT post_id FROM $wpdb->dt_share WHERE user_id = %d AND post_id IN ( $private_ids_sql )
+        ", get_current_user_id() ) ) ) );
         // phpcs:enable
-        return array_values( array_filter( $private_ids, function ( $id ){
-            return !self::can_view( 'contacts', $id );
-        } ) );
+        $hidden_ids = [];
+        foreach ( array_chunk( $private_ids, 1000 ) as $chunk ) {
+            _prime_post_caches( $chunk, false );
+            foreach ( $chunk as $id ) {
+                if ( !isset( $shared_ids[$id] ) && !apply_filters( 'dt_can_view_permission', false, $id, 'contacts' ) ) {
+                    $hidden_ids[] = $id;
+                }
+            }
+        }
+        return $hidden_ids;
     }
 
     /**
