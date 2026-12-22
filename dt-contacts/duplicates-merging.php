@@ -435,7 +435,8 @@ class DT_Duplicate_Checker_And_Merging {
 
     private static function get_duplicate_data( array $post ): array {
         $duplicate_data = DT_Posts::unserialize_without_objects( $post['duplicate_data'] ?? [] );
-        return is_array( $duplicate_data ) ? $duplicate_data : [];
+        $override = is_array( $duplicate_data ) ? ( $duplicate_data['override'] ?? null ) : null;
+        return is_array( $override ) ? [ 'override' => array_values( array_filter( array_map( 'intval', array_filter( $override, 'is_scalar' ) ) ) ) ] : [];
     }
 
     public static function dismiss_duplicate( $post_type, int $post_id, int $dismiss_id ) {

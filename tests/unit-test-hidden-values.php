@@ -224,10 +224,24 @@ class Hidden_Values_Test extends WP_UnitTestCase {
 
     public function test_stored_text_never_becomes_an_object() {
         $contact_id = $this->contact( $this->owner );
-        update_post_meta( $contact_id, 'duplicate_data', 'O:8:"stdClass":1:{s:8:"override";a:0:{}}' );
-        $result = DT_Duplicate_Checker_And_Merging::dismiss_duplicate( 'contacts', $contact_id, 5 );
-        $this->assertSame( [ 'override' => [ 5 ] ], $result );
+        $object = 'O:8:"stdClass":1:{s:8:"override";a:0:{}}';
+        foreach ( [
+            $object => [ 5 ],
+            'a:1:{s:8:"override";' . $object . '}' => [ 5 ],
+            'a:2:{s:8:"override";a:2:{i:0;i:7;i:1;' . $object . '}s:1:"x";' . $object . '}' => [ 7, 5 ],
+        ] as $stored => $expected ) {
+            update_post_meta( $contact_id, 'duplicate_data', $stored );
+            wp_cache_flush();
+            $result = DT_Duplicate_Checker_And_Merging::dismiss_duplicate( 'contacts', $contact_id, 5 );
+            $this->assertSame( [ 'override' => $expected ], $result );
+            $this->assertSame( [ 'override' => $expected ], get_post_meta( $contact_id, 'duplicate_data', true ) );
+        }
+        $this->assertSame( [ 'a' => [ 'b' => '' ] ], DT_Posts::unserialize_without_objects( 'a:1:{s:1:"a";a:1:{s:1:"b";' . $object . '}}' ) );
+        $this->assertIsArray( DT_Posts::unserialize_without_objects( 'a:1:{i:0;R:1;}' ) );
+    }
 
+    public function test_error_logs_cannot_be_added_through_the_activity_endpoint() {
+        wp_set_current_user( $this->owner );
         $request = new WP_REST_Request( 'POST', '/dt-core/v1/activity' );
         $request->set_param( 'action', 'error_log' );
         $this->assertSame( 400, rest_do_request( $request )->get_status() );

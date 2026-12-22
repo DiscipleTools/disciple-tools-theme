@@ -2568,14 +2568,29 @@ class Disciple_Tools_Posts
     }
 
     /**
-     * Read a stored value that users can influence, without ever creating objects from it.
+     * Read a stored value that users can influence, without ever creating objects from it. Objects become ''.
      */
     public static function unserialize_without_objects( $value ) {
         if ( !is_serialized( $value ) ) {
             return $value;
         }
         $value = @unserialize( trim( $value ), [ 'allowed_classes' => false ] );
-        return is_object( $value ) ? '' : $value;
+        return self::remove_objects( $value );
+    }
+
+    /**
+     * Replace objects at any level by ''. The depth limit ends arrays that contain themselves.
+     */
+    private static function remove_objects( $value, int $depth = 0 ) {
+        if ( is_object( $value ) || $depth > 20 ) {
+            return '';
+        }
+        if ( !is_array( $value ) ) {
+            return $value;
+        }
+        return array_map( function ( $item ) use ( $depth ) {
+            return self::remove_objects( $item, $depth + 1 );
+        }, $value );
     }
 
     /**
