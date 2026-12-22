@@ -350,6 +350,7 @@ class Disciple_Tools_Contacts_Transfer {
         if ( isset( $postmeta_data['duplicate_data'] ) ) {
             unset( $postmeta_data['duplicate_data'] );
         }
+        $postmeta_data = self::remove_site_specific_meta( $postmeta_data );
 
         // Ensure location based field types, are shaped accordingly and packaged with universal grid data.
         $field_settings = DT_Posts::get_post_field_settings( $post_data['post_type'] );
@@ -521,6 +522,15 @@ class Disciple_Tools_Contacts_Transfer {
     }
 
     /**
+     * The link to a user and app link keys only mean something on the site they come from.
+     */
+    private static function remove_site_specific_meta( array $postmeta ): array {
+        return array_filter( $postmeta, function ( $key ) {
+            return !in_array( $key, [ 'corresponds_to_user', 'corresponds_to_user_name' ], true ) && !DT_Magic_URL::is_link_key( $key );
+        }, ARRAY_FILTER_USE_KEY );
+    }
+
+    /**
      * Receive transfer request and save transferred contact
      *
      * @param $params
@@ -547,7 +557,7 @@ class Disciple_Tools_Contacts_Transfer {
          * Insert contact record and meta
          */
         // build meta value elements
-        foreach ( $contact_data['postmeta'] as $key => $value ) {
+        foreach ( self::remove_site_specific_meta( $contact_data['postmeta'] ) as $key => $value ) {
             if ( isset( $field_settings[ $key ] ) && in_array( $field_settings[ $key ]['type'], array( 'location', 'location_meta' ) ) ) {
                 $lagging_location_meta_input[ $key ] = $value;
             } elseif ( isset( $value[1] ) ) {
@@ -555,7 +565,7 @@ class Disciple_Tools_Contacts_Transfer {
                     $lagging_meta_input[] = [ $key => $item ];
                 }
             } else {
-                if ( $key === 'type' && $value[0] === 'media' ) {
+                if ( $key === 'type' && in_array( $value[0], [ 'media', 'user' ], true ) ) {
                     $value[0] = 'access';
                 }
                 $meta_input[ $key ] = is_serialized( $value[0] ) ? unserialize( $value[0], [ 'allowed_classes' => false ] ) : $value[0];
