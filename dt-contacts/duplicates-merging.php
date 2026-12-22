@@ -710,17 +710,17 @@ class DT_Duplicate_Checker_And_Merging {
         global $wpdb;
         $wpdb->query( $wpdb->prepare( "
             INSERT INTO $wpdb->dt_post_user_meta (user_id, post_id, meta_key, meta_value, date, category)
-            SELECT user_id, %d, meta_key, meta_value, date, category
-            FROM $wpdb->dt_post_user_meta
-            WHERE post_id = %d
+            SELECT archived.user_id, %d, archived.meta_key, archived.meta_value, archived.date, archived.category
+            FROM $wpdb->dt_post_user_meta archived
+            WHERE archived.post_id = %d
             AND NOT EXISTS (SELECT 1
-            FROM $wpdb->dt_post_user_meta
-            WHERE user_id = user_id
-            AND post_id = %d
-            AND meta_key = meta_key
-            AND meta_value = meta_value
-            AND date = date
-            AND category = category)
+            FROM $wpdb->dt_post_user_meta existing
+            WHERE existing.user_id = archived.user_id
+            AND existing.post_id = %d
+            AND existing.meta_key = archived.meta_key
+            AND existing.meta_value <=> archived.meta_value
+            AND existing.date <=> archived.date
+            AND existing.category <=> archived.category)
         ", $primary_post_id, $archiving_post_id, $primary_post_id ) );
 
         // copy over users the contact is shared with.
