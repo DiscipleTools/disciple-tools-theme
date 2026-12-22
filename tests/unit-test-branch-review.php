@@ -239,6 +239,7 @@ class Branch_Review_Test extends WP_UnitTestCase {
         global $wpdb;
         $open = $this->record( $this->owner, [ 'title' => 'Open' ] );
         $private = $this->record( $this->owner, [ 'type' => 'personal' ] );
+        $wpdb->delete( $wpdb->dt_activity_log, [ 'object_id' => $open ] );
         for ( $i = 0; $i < 211; $i++ ) {
             $wpdb->insert( $wpdb->dt_activity_log, [ 'action' => 'field_update', 'object_subtype' => 'nickname', 'meta_key' => 'nickname', 'object_type' => 'contacts', 'object_id' => $i ? $private : $open, 'object_name' => 'x', 'user_id' => $this->owner, 'hist_time' => 100 + $i, 'field_type' => 'text' ] );
             $this->assertSame( '', $wpdb->last_error );
