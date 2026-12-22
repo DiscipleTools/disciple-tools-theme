@@ -114,6 +114,8 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                             // As well as ensuring identified post type does not already exist, ensure it's included within import selection.
                             if ( !in_array( $post_type, $existing_post_types ) && !isset( $custom_post_types[$post_type] ) && isset( $import_selections[$post_type] ) ) {
 
+                                $post_type_settings = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $post_type_settings );
+
                                 // If all sanity checks have passed, proceed with custom post type creation.
                                 $custom_post_types[$post_type] = [
                                     'label_singular' => $post_type_settings['label_singular'] ?? $post_type,
@@ -152,11 +154,12 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                                 $existing_custom_post_types[$post_type] = [];
                             }
 
-                            $existing_custom_post_types[$post_type]['label_singular'] = $post_types_settings['values'][$post_type]['label_singular'] ?? $post_type;
-                            $existing_custom_post_types[$post_type]['label_plural'] = $post_types_settings['values'][$post_type]['label_plural'] ?? $post_type;
+                            $imported_settings = Disciple_Tools_Admin_Settings_Endpoints::sanitize_imported_settings( $post_types_settings['values'][$post_type] );
+                            $existing_custom_post_types[$post_type]['label_singular'] = $imported_settings['label_singular'] ?? $post_type;
+                            $existing_custom_post_types[$post_type]['label_plural'] = $imported_settings['label_plural'] ?? $post_type;
                             foreach ( [ 'label_singular_translations', 'label_plural_translations' ] as $translations_key ) {
-                                if ( !empty( $post_types_settings['values'][$post_type][$translations_key] ) ) {
-                                    $existing_custom_post_types[$post_type][$translations_key] = $post_types_settings['values'][$post_type][$translations_key];
+                                if ( !empty( $imported_settings[$translations_key] ) ) {
+                                    $existing_custom_post_types[$post_type][$translations_key] = $imported_settings[$translations_key];
                                 }
                             }
                         }

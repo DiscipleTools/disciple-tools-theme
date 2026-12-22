@@ -322,4 +322,43 @@ class Hidden_Values_Test extends WP_UnitTestCase {
             $endpoints::sanitize_imported_settings( [ 'name' => "Age$html", 'icon' => 'https://a.test/x%20y.svg', 'default' => [ '<19' => [ 'label' => "Young$html" ], $html => [ 'label' => 'x' ] ], 'private' => false ] )
         );
     }
+
+    public function test_imported_record_types_are_cleaned() {
+        get_user_by( 'id', $this->viewer )->add_cap( 'manage_dt' );
+        wp_set_current_user( $this->viewer );
+        $html = '<img src=x onerror=alert(1)>';
+        $labels = function ( $name ) use ( $html ) {
+            return [ 'label_singular' => "$name$html", 'label_plural' => "{$name}s$html", 'label_plural_translations' => [ 'fr_FR' => "Les $name$html", $html => 'x' ] ];
+        };
+        $this->import( [ 'groups' => $labels( 'Group' ), 'training' => $labels( 'Training' ) ], [ 'groups' => [ 'import_meta' => true ], 'training' => [ 'import_meta' => true ] ] );
+        $post_types = get_option( 'dt_custom_post_types' );
+        foreach ( [ 'groups' => 'Group', 'training' => 'Training' ] as $post_type => $name ) {
+            $this->assertSame( $name, $post_types[$post_type]['label_singular'] );
+            $this->assertSame( "{$name}s", $post_types[$post_type]['label_plural'] );
+            $this->assertSame( [ 'fr_FR' => "Les $name" ], $post_types[$post_type]['label_plural_translations'] );
+        }
+    }
+
+    private function import( array $post_types, array $selections, array $tiles = [], array $fields = [] ) {
+        require_once get_template_directory() . '/dt-core/admin/menu/tabs/abstract-tabs-base.php';
+        require_once get_template_directory() . '/dt-core/admin/menu/tabs/tab-imports.php';
+        $settings = [
+            'dt_post_types_settings' => [ 'values' => $post_types ],
+            'dt_post_types_custom_settings' => [ 'values' => $post_types ],
+            'dt_tiles_settings' => [ 'values' => $tiles ],
+            'dt_fields_settings' => [ 'values' => $fields ],
+        ];
+        $_POST = wp_slash( [
+            'dt_import_nonce' => wp_create_nonce( 'dt_import_nonce' ),
+            'dt_import_uploaded_config' => base64_encode( wp_json_encode( [ 'dt_settings' => $settings ] ) ),
+            'dt_import_selections' => wp_json_encode( $selections ),
+        ] );
+        ob_start();
+        try {
+            ( new ReflectionClass( 'Disciple_Tools_Tab_Imports' ) )->newInstanceWithoutConstructor()->content( 'imports' );
+        } finally {
+            ob_end_clean();
+            $_POST = [];
+        }
+    }
 }

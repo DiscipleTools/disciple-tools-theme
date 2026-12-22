@@ -1301,7 +1301,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <select name="connection-target" id="connection-field-target">
                     <option></option>
-                    ${Object.keys(all_post_types).map((k) => `<option value="${k}">${all_post_types[k]}</option>`)}
+                    ${Object.keys(all_post_types).map((k) => `<option value="${dt_shared.escape(k)}">${dt_shared.escape(all_post_types[k])}</option>`)}
                 </select>
             </td>
         </tr>
