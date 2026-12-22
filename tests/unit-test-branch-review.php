@@ -223,6 +223,70 @@ class Branch_Review_Test extends WP_UnitTestCase {
         $this->assertSame( [ $linked ], array_map( 'intval', array_column( DT_Posts::get_post( 'contacts', $primary, false, false )['groups'], 'ID' ) ) );
     }
 
+    /**
+     * @dataProvider merge_sources
+     */
+    public function test_plugins_check_a_merge_as_the_real_user( bool $copied ) {
+        $group = $this->record( $this->owner, [ 'title' => 'Group' ], 'groups' );
+        $connection = [ 'groups' => [ 'values' => [ [ 'value' => $group ] ] ] ];
+        $primary = $this->record( $this->owner, [ 'nickname' => 'Before' ] );
+        $archived = $this->record( $this->owner, $copied ? $connection : [] );
+        DT_Posts::add_post_comment( 'contacts', $archived, 'Archived comment', 'comment', [], false, true );
+        DT_Posts::add_shared( 'contacts', $archived, $this->viewer, null, false, false );
+        $merge = function () use ( $primary, $archived, $connection, $copied ) {
+            $result = DT_Duplicate_Checker_And_Merging::merge_posts( 'contacts', $primary, $archived, [ 'nickname' => 'After' ] + ( $copied ? [] : $connection ), true );
+            $this->assertSame( $this->owner, get_current_user_id() );
+            wp_cache_flush();
+            return $result;
+        };
+        $state = function ( $post_id ) {
+            $post = DT_Posts::get_post( 'contacts', $post_id, false, false );
+            return [
+                $post['nickname'] ?? '',
+                array_map( 'intval', array_column( $post['groups'], 'ID' ) ),
+                DT_Posts::get_post_comments( 'contacts', $post_id, false )['total'],
+                array_map( 'intval', array_column( DT_Posts::get_shared_with( 'contacts', $post_id, false ), 'user_id' ) ),
+                $post['overall_status']['key'],
+            ];
+        };
+        $users = [];
+        $refuse = true;
+        $guard = function ( $fields, $post_type, $post_id ) use ( &$users, &$refuse, $primary ) {
+            if ( $post_id === $primary && isset( $fields['groups'] ) ) {
+                $users[] = get_current_user_id();
+                return $refuse && get_current_user_id() ? new WP_Error( 'guard', 'Refused', [ 'status' => 403 ] ) : $fields;
+            }
+            return $fields;
+        };
+        // an update made by another callback must not change the user for the ones after it
+        $nested = function ( $fields, $post_type, $post_id ) use ( $primary ) {
+            if ( $post_id === $primary && isset( $fields['groups'] ) ) {
+                DT_Posts::update_post( 'contacts', $primary, [ 'nickname' => 'Before' ], true, false );
+            }
+            return $fields;
+        };
+        add_filter( 'dt_post_update_fields', $guard, 50, 3 );
+        add_filter( 'dt_post_update_fields', $nested, 40, 3 );
+        $before = [ $state( $primary ), $state( $archived ) ];
+        $this->assertWPError( $merge() );
+        $this->assertSame( $before, [ $state( $primary ), $state( $archived ) ] );
+
+        $refuse = false;
+        $this->assertTrue( $merge() );
+        remove_filter( 'dt_post_update_fields', $guard, 50 );
+        remove_filter( 'dt_post_update_fields', $nested, 40 );
+        $this->assertSame( [ $this->owner, $this->owner ], $users );
+        [ $nickname, $groups, , $shared ] = $state( $primary );
+        $this->assertSame( [ 'After', [ $group ] ], [ $nickname, $groups ] );
+        $this->assertContains( $this->viewer, $shared );
+        global $wpdb;
+        $this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT user_id FROM $wpdb->dt_activity_log WHERE object_id = %d AND meta_key = 'nickname' AND meta_value = 'After'", $primary ) ) );
+    }
+
+    public function merge_sources(): array {
+        return [ 'submitted' => [ false ], 'copied' => [ true ] ];
+    }
+
     public function test_merge_copies_tasks_and_links_once() {
         $task = function ( $text ) {
             return [ 'values' => [ [ 'value' => $text, 'date' => '2026-01-01' ] ] ];

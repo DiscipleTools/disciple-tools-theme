@@ -714,6 +714,27 @@ class DT_Duplicate_Checker_And_Merging {
             }
         }
 
+        //Keep duplicate data override info.
+        if ( isset( $field_settings['duplicate_data'] ) ) {
+            $update['duplicate_data'] = [
+                'override' => array_merge( self::get_duplicate_data( $primary_post )['override'] ?? [], self::get_duplicate_data( $archiving_post )['override'] ?? [] )
+            ];
+        }
+
+        $current_user_id = get_current_user_id();
+        // to keep the merge activity from a specific user.
+        $save_as_duplicate_checker = function () {
+            wp_set_current_user( 0 );
+            wp_get_current_user()->display_name = __( 'Duplicate Checker', 'disciple_tools' );
+        };
+
+        // Plugins check the submitted and copied values as this user. This comes first, so a refused merge copies nothing.
+        $update_return = DT_Posts::update_post( $post_type, $primary_post_id, $update, true, false, [ 'before_save' => $save_as_duplicate_checker ] );
+        wp_set_current_user( $current_user_id );
+        if ( is_wp_error( $update_return ) ) {
+            return $update_return;
+        }
+
         if ( $merge_comments ) {
             //copy over comments
             $comments = DT_Posts::get_post_comments( $post_type, $archiving_post_id );
@@ -758,7 +779,7 @@ class DT_Duplicate_Checker_And_Merging {
         ", $primary_post_id, $archiving_post_id, $primary_post_id ) );
         // phpcs:enable
 
-        // The private values this user chose are saved as this user, before the merge continues as the Duplicate Checker.
+        // The private values this user chose are saved as this user.
         $chosen_values = array_intersect_key( $args, $single_value_fields );
         if ( !empty( $chosen_values ) ) {
             $saved = DT_Posts::update_post( $post_type, $primary_post_id, $chosen_values, true, false );
@@ -776,28 +797,12 @@ class DT_Duplicate_Checker_And_Merging {
             AND user_id NOT IN ( SELECT user_id FROM $wpdb->dt_share WHERE post_id = %d )
         ", $primary_post_id, $archiving_post_id, $primary_post_id ) );
 
-        //Keep duplicate data override info.
-        if ( isset( $field_settings['duplicate_data'] ) ) {
-            $update['duplicate_data'] = [
-                'override' => array_merge( self::get_duplicate_data( $primary_post )['override'] ?? [], self::get_duplicate_data( $archiving_post )['override'] ?? [] )
-            ];
-        }
-
-        $current_user_id = get_current_user_id();
-        wp_set_current_user( 0 ); // to keep the merge activity from a specific user.
-        $current_user               = wp_get_current_user();
-        $current_user->display_name = __( 'Duplicate Checker', 'disciple_tools' );
-
-        $update_return = DT_Posts::update_post( $post_type, $primary_post_id, $update, true, false );
-        if ( is_wp_error( $update_return ) ) {
-            return $update_return;
-        }
-
+        $save_as_duplicate_checker();
         $non_master_update_return = DT_Posts::update_post( $post_type, $archiving_post_id, $update_for_duplicate, true, false );
+        wp_set_current_user( $current_user_id );
         if ( is_wp_error( $non_master_update_return ) ) {
             return $non_master_update_return;
         }
-        wp_set_current_user( $current_user_id );
 
         self::dismiss_duplicate( $post_type, $primary_post_id, $archiving_post_id );
         self::dismiss_duplicate( $post_type, $archiving_post_id, $primary_post_id );

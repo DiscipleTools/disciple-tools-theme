@@ -525,6 +525,7 @@ class DT_Posts extends Disciple_Tools_Posts {
      * @param array $fields
      * @param bool $silent
      * @param bool $check_permissions
+     * @param array $args do_not_overwrite_existing_fields: bool, before_save: Closure
      *
      * @return array|WP_Error
      */
@@ -598,6 +599,11 @@ class DT_Posts extends Disciple_Tools_Posts {
             if ( is_wp_error( $potential_error ) ){
                 return $potential_error;
             }
+        }
+
+        // Runs after the checks and before the first change. Only accepts a Closure, so it can't come from a request.
+        if ( ( $args['before_save'] ?? null ) instanceof Closure ){
+            $args['before_save']();
         }
 
         //set title
