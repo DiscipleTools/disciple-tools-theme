@@ -2418,11 +2418,9 @@ class Disciple_Tools_Posts
                         $kept_ids[] = (int) $value['meta_id'];
                     }
                 }
-                if ( empty( $field_settings[ $field_key ]['private'] ) ) {
-                    foreach ( $kept_ids as $kept_id ) {
-                        if ( !self::link_meta_id_belongs_to_field( $kept_id, $post_id, $field_key ) ) {
-                            return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
-                        }
+                foreach ( $kept_ids as $kept_id ) {
+                    if ( !self::link_meta_id_belongs_to_field( $kept_id, $post_id, $field_key, !empty( $field_settings[ $field_key ]['private'] ) ) ) {
+                        return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
                     }
                 }
                 $kept_ids_sql = dt_array_to_sql( $kept_ids ?: [ -1 ], true );
@@ -2504,7 +2502,7 @@ class Disciple_Tools_Posts
                         AND post_id = %d
                         AND user_id = %d
                         AND meta_key LIKE %s", $value['meta_id'], $post_id, $current_user_id, $wpdb->esc_like( 'link_field_' . $field_key . '_' ) . '%' ) );
-                        if ( !$delete ){
+                        if ( $delete === false ){
                             return new WP_Error( __FUNCTION__, 'Something wrong deleting post user meta on field: ' . $field_key, [ 'status' => 500 ] );
                         }
                     } else {
@@ -2523,6 +2521,9 @@ class Disciple_Tools_Posts
                             if ( isset( $field_settings[ $field_key ] ) && isset( $field_settings[$field_key]['private'] ) && $field_settings[$field_key]['private'] ) {
                                 if ( !$current_user_id ){
                                     return new WP_Error( __FUNCTION__, 'Cannot update post_user_meta fields for no user.', [ 'status' => 400 ] );
+                                }
+                                if ( !self::link_meta_id_belongs_to_field( $value['meta_id'], $post_id, $field_key, true ) ) {
+                                    return new WP_Error( __FUNCTION__, 'Invalid meta_id on field: ' . $field_key, [ 'status' => 400 ] );
                                 }
                                 $update = [];
                                 $update = $wpdb->update( $wpdb->dt_post_user_meta, [ 'meta_value' => $value['value'] ], [ 'id' => $value['meta_id'], 'post_id' => $post_id, 'user_id' => $current_user_id ] );
@@ -2633,7 +2634,14 @@ class Disciple_Tools_Posts
         return 'link_field_' . $field_key . '_' . $link_type;
     }
 
-    private static function link_meta_id_belongs_to_field( $meta_id, int $post_id, string $field_key ): bool {
+    private static function link_meta_id_belongs_to_field( $meta_id, int $post_id, string $field_key, bool $is_private = false ): bool {
+        if ( $is_private ) {
+            global $wpdb;
+            return (bool) $wpdb->get_var( $wpdb->prepare( "
+                SELECT id FROM $wpdb->dt_post_user_meta
+                WHERE id = %d AND post_id = %d AND user_id = %d AND meta_key LIKE %s
+            ", $meta_id, $post_id, get_current_user_id(), $wpdb->esc_like( 'link_field_' . $field_key . '_' ) . '%' ) );
+        }
         $meta = get_metadata_by_mid( 'post', $meta_id );
         return !empty( $meta ) && (int) $meta->post_id === $post_id && strpos( $meta->meta_key, 'link_field_' . $field_key . '_' ) === 0;
     }
