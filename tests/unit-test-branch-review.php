@@ -370,14 +370,21 @@ class Branch_Review_Test extends WP_UnitTestCase {
     }
 
     public function test_merge_keeps_one_private_value_per_user() {
-        $primary = $this->record( $this->owner );
-        $archived = $this->record( $this->owner );
-        DT_Posts::update_post( 'contacts', $primary, [ 'test_private_text' => 'primary' ] );
-        DT_Posts::update_post( 'contacts', $archived, [ 'test_private_text' => 'archived' ] );
-        $this->assertNotWPError( DT_Duplicate_Checker_And_Merging::merge_posts( 'contacts', $primary, $archived, [] ) );
         global $wpdb;
-        $values = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM $wpdb->dt_post_user_meta WHERE post_id = %d AND meta_key = 'test_private_text'", $primary ) );
-        $this->assertSame( [ 'primary' ], $values );
+        foreach ( [
+            [ 'primary', [], 'primary' ],
+            [ 'primary', [ 'test_private_text' => 'archived' ], 'archived' ],
+            [ '', [], 'archived' ],
+        ] as [ $value, $submitted, $expected ] ) {
+            $primary = $this->record( $this->owner );
+            $archived = $this->record( $this->owner );
+            DT_Posts::update_post( 'contacts', $primary, [ 'test_private_text' => 'first' ] );
+            DT_Posts::update_post( 'contacts', $primary, [ 'test_private_text' => $value ] );
+            DT_Posts::update_post( 'contacts', $archived, [ 'test_private_text' => 'archived' ] );
+            $this->assertNotWPError( DT_Duplicate_Checker_And_Merging::merge_posts( 'contacts', $primary, $archived, $submitted ) );
+            $values = $wpdb->get_col( $wpdb->prepare( "SELECT meta_value FROM $wpdb->dt_post_user_meta WHERE post_id = %d AND meta_key = 'test_private_text'", $primary ) );
+            $this->assertSame( [ $expected ], $values );
+        }
     }
 
     public function test_contact_app_stays_off() {

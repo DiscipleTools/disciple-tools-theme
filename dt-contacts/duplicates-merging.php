@@ -731,10 +731,15 @@ class DT_Duplicate_Checker_And_Merging {
         // Copy over private fields and tasks. A field that holds one value per user keeps the value of the primary record.
         global $wpdb;
         $single_value_types = [ 'text', 'textarea', 'date', 'datetime', 'key_select', 'boolean', 'number' ];
-        $single_value_keys_sql = dt_array_to_sql( array_keys( array_filter( $field_settings, function ( $field ) use ( $single_value_types ) {
+        $single_value_fields = array_filter( $field_settings, function ( $field ) use ( $single_value_types ) {
             return !empty( $field['private'] ) && in_array( $field['type'], $single_value_types, true );
-        } ) ) ?: [ 'none' ] );
+        } );
+        $single_value_keys_sql = dt_array_to_sql( array_keys( $single_value_fields ) ?: [ 'none' ] );
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // a cleared field has an empty row
+        $wpdb->query( $wpdb->prepare( "
+            DELETE FROM $wpdb->dt_post_user_meta WHERE post_id = %d AND meta_key IN ( $single_value_keys_sql ) AND meta_value = ''
+        ", $primary_post_id ) );
         $wpdb->query( $wpdb->prepare( "
             INSERT INTO $wpdb->dt_post_user_meta (user_id, post_id, meta_key, meta_value, date, category)
             SELECT archived.user_id, %d, archived.meta_key, archived.meta_value, archived.date, archived.category
@@ -752,6 +757,15 @@ class DT_Duplicate_Checker_And_Merging {
             ) ) )
         ", $primary_post_id, $archiving_post_id, $primary_post_id ) );
         // phpcs:enable
+
+        // The private values this user chose are saved as this user, before the merge continues as the Duplicate Checker.
+        $chosen_values = array_intersect_key( $args, $single_value_fields );
+        if ( !empty( $chosen_values ) ) {
+            $saved = DT_Posts::update_post( $post_type, $primary_post_id, $chosen_values, true, false );
+            if ( is_wp_error( $saved ) ) {
+                return $saved;
+            }
+        }
 
         // copy over users the contact is shared with.
         $wpdb->query( $wpdb->prepare( "
