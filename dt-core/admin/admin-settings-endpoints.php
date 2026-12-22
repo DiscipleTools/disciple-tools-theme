@@ -944,14 +944,14 @@ class Disciple_Tools_Admin_Settings_Endpoints {
     }
 
     /**
-     * An option the field already has, or a key that is safe to add. Some built-in keys, such as '<19', aren't.
+     * An option, field or tile that already exists, or a key that is safe to add. Some built-in keys, such as '<19', aren't.
      */
     public static function is_known_option_key( $options, $key ): bool {
         return is_scalar( $key ) && ( ( is_array( $options ) && isset( $options[$key] ) ) || self::is_valid_option_key( $key ) );
     }
 
     /**
-     * Option keys are used in HTML attributes and meta values.
+     * Option, field and tile keys are used in HTML attributes and meta values.
      */
     private static function is_valid_option_key( $key ): bool {
         return ( is_string( $key ) || is_int( $key ) ) && $key !== '' && !preg_match( '/["\'<>&`]/', (string) $key );
@@ -1281,6 +1281,9 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         }
 
         foreach ( $dt_custom_tiles_and_fields_ordered as $tile_key => $tile_values ) {
+            if ( !self::is_known_option_key( $tile_options[$post_type], $tile_key ) ) {
+                continue;
+            }
             if ( !isset( $tile_options[$post_type][$tile_key] ) ) {
                 $tile_options[$post_type][$tile_key] = [];
             }
@@ -1517,11 +1520,28 @@ class Disciple_Tools_Admin_Settings_Endpoints {
         return false;
     }
 
-    public function default_permission_check() {
+    public function default_permission_check( ?WP_REST_Request $request = null ) {
         if ( ! current_user_can( 'manage_dt' ) ) {
             return new WP_Error( 'forbidden', 'You are not allowed to do that.', array( 'status' => 403 ) );
         }
-        return true;
+        return $request ? self::check_setting_keys( $request->get_params() ) : true;
+    }
+
+    /**
+     * Refuse record type, tile and field keys that don't exist yet and aren't safe to add.
+     *
+     * @return true|WP_Error
+     */
+    private static function check_setting_keys( array $params ) {
+        $post_type = $params['post_type'] ?? '';
+        $is_known = empty( $post_type ) || self::is_known_option_key( array_flip( DT_Posts::get_post_types() ), $post_type );
+        if ( $is_known && !empty( $params['tile_key'] ) ) {
+            $is_known = self::is_known_option_key( DT_Posts::get_post_tiles( $post_type ), $params['tile_key'] );
+        }
+        if ( $is_known && !empty( $params['field_key'] ) ) {
+            $is_known = self::is_known_option_key( DT_Posts::get_post_field_settings( $post_type, false, true ), $params['field_key'] );
+        }
+        return $is_known ? true : new WP_Error( __METHOD__, 'Invalid record type, tile or field key', [ 'status' => 400 ] );
     }
 
     public function plugin_deactivate( WP_REST_Request $request ) {

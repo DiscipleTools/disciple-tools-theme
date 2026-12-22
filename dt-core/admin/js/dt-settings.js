@@ -978,10 +978,10 @@ jQuery(document).ready(function ($) {
 
         let delete_tile_html_content = '';
         if (window.field_settings.default_tiles.includes(tile_key) === false) {
-          delete_tile_html_content = `<a id="delete-tile-text" class="delete-text" data-tile-key="${tile_key}">Delete Tile</a>`;
+          delete_tile_html_content = `<a id="delete-tile-text" class="delete-text" data-tile-key="${dt_shared.escape(tile_key)}">Delete Tile</a>`;
         }
 
-        let key_tag = `<span title="Tile key" class="dt-tag dt-tag-grey">${tile_key}</span>`;
+        let key_tag = `<span title="Tile key" class="dt-tag dt-tag-grey">${dt_shared.escape(tile_key)}</span>`;
 
         let modal_html_content = `
           <tr>
@@ -1003,8 +1003,8 @@ jQuery(document).ready(function ($) {
               </td>
               <td>
                   <div class="input-group">
-                      <input name="edit-tile-label" id="edit-tile-label-${tile_key}" type="text" value="${dt_shared.escape(data['label'])}" required>
-                      <button class="button expand_translations" name="translate-label-button" data-translation-type="tile-label" data-post-type="${post_type}" data-tile-key="${tile_key}">
+                      <input name="edit-tile-label" id="edit-tile-label-${dt_shared.escape(tile_key)}" type="text" value="${dt_shared.escape(data['label'])}" required>
+                      <button class="button expand_translations" name="translate-label-button" data-translation-type="tile-label" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}">
                           <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                           (${translations_count})
                       </button>
@@ -1017,8 +1017,8 @@ jQuery(document).ready(function ($) {
               </td>
               <td>
                   <div class="input-group">
-                      <input name="edit-tile-description" id="edit-tile-description-${tile_key}" type="text" value="${dt_shared.escape(tile_description)}">
-                      <button class="button expand_translations" name="translate-description-button" data-translation-type="tile-description" data-post-type="${post_type}" data-tile-key="${tile_key}">
+                      <input name="edit-tile-description" id="edit-tile-description-${dt_shared.escape(tile_key)}" type="text" value="${dt_shared.escape(tile_description)}">
+                      <button class="button expand_translations" name="translate-description-button" data-translation-type="tile-description" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}">
                           <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                           (${description_translations_count})
                       </button>
@@ -1030,7 +1030,7 @@ jQuery(document).ready(function ($) {
                   <label for="hide_tile"><b>Hide tile</b></label>
               </td>
               <td>
-                  <input name="hide-tile" id="hide-tile-${tile_key}" type="checkbox" ${hide_tile}>
+                  <input name="hide-tile" id="hide-tile-${dt_shared.escape(tile_key)}" type="checkbox" ${hide_tile}>
               </td>
           </tr>
           <tr>
@@ -1038,7 +1038,7 @@ jQuery(document).ready(function ($) {
                   <label for="hide_tile"><b>Visibility</b></label>
               </td>
               <td>
-                  See <a target="_blank" href="${window.field_settings.site_url}/wp-admin/admin.php?page=dt_options&tab=custom-tiles&post_type=${post_type}&tile=${tile_key}">Legacy Settings</a> for more advanced visibility options
+                  See <a target="_blank" href="${window.field_settings.site_url}/wp-admin/admin.php?page=dt_options&tab=custom-tiles&post_type=${post_type}&tile=${dt_shared.escape(tile_key)}">Legacy Settings</a> for more advanced visibility options
               </td>
           </tr>
           <tr class="last-row">
@@ -1047,7 +1047,7 @@ jQuery(document).ready(function ($) {
               </td>
               <td>
                   <button class="button dt-admin-modal-box-close" type="button">Cancel</button>
-                  <button class="button button-primary" type="submit" id="js-edit-tile" data-tile-key="${tile_key}">Save</button>
+                  <button class="button button-primary" type="submit" id="js-edit-tile" data-tile-key="${dt_shared.escape(tile_key)}">Save</button>
               </td>
           </tr>`;
 
@@ -1080,7 +1080,7 @@ jQuery(document).ready(function ($) {
     let tile_key = $(this).data('tile-key');
     $(this).parent().append(`
         <div id="delete-confirmation-container" style="cursor: pointer;">
-            <svg id="delete-tile-confirmation-confirm" data-tile-key="${tile_key}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <svg id="delete-tile-confirmation-confirm" data-tile-key="${dt_shared.escape(tile_key)}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
             <svg id="delete-confirmation-cancel" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </div>
     `);
@@ -1095,7 +1095,7 @@ jQuery(document).ready(function ($) {
     let field_key = $(this).data('field-key');
     $(this).parent().append(`
         <div id="delete-confirmation-container" style="cursor: pointer;">
-            <svg id="delete-field-confirmation-confirm" data-field-key="${field_key}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <svg id="delete-field-confirmation-confirm" data-field-key="${dt_shared.escape(field_key)}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
             <svg id="delete-confirmation-cancel" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </div>
     `);
@@ -1111,7 +1111,7 @@ jQuery(document).ready(function ($) {
     let field_option_key = $(this).data('field-option-key');
     $(this).parent().append(`
         <div id="delete-confirmation-container" style="cursor: pointer;">
-            <svg id="delete-field-option-confirmation-confirm" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <svg id="delete-field-option-confirmation-confirm" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><polyline points="20 6 9 17 4 12"></polyline></svg>
             <svg id="delete-confirmation-cancel" stroke="#e14d43" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </div>
     `);
@@ -1233,8 +1233,9 @@ jQuery(document).ready(function ($) {
     let post_type = get_post_type();
     let all_post_types = window.field_settings.all_post_types;
     let selected_post_type_label = all_post_types[post_type];
-    let tile_key_label =
-      window.field_settings.post_type_tiles[tile_key].label || tile_key;
+    let tile_key_label = dt_shared.escape(
+      window.field_settings.post_type_tiles[tile_key].label || tile_key,
+    );
     if (!tile_key) {
       tile_key_label = `<i>This post type doesn't have any tiles</i>`;
     }
@@ -1358,7 +1359,7 @@ jQuery(document).ready(function ($) {
         <tr class="last-row">
             <td colspan="2">
                 <button class="button dt-admin-modal-box-close" type="button">Cancel</button>
-                <button class="button button-primary" type="submit" id="js-add-field" data-tile-key="${tile_key}">Save</button>
+                <button class="button button-primary" type="submit" id="js-add-field" data-tile-key="${dt_shared.escape(tile_key)}">Save</button>
             </td>
         </tr>
     `;
@@ -1425,10 +1426,10 @@ jQuery(document).ready(function ($) {
 
     let delete_field_html_content = '';
     if (field_settings.is_custom) {
-      delete_field_html_content = `<a id="delete-field-text" class="delete-text" data-field-key="${field_key}">Delete Field</a>`;
+      delete_field_html_content = `<a id="delete-field-text" class="delete-text" data-field-key="${dt_shared.escape(field_key)}">Delete Field</a>`;
     }
 
-    let key_tag = `<span title="Field key" class="dt-tag dt-tag-grey">${field_key}</span>`;
+    let key_tag = `<span title="Field key" class="dt-tag dt-tag-grey">${dt_shared.escape(field_key)}</span>`;
     let field_type_tag = `<span title="Field type" class="dt-tag dt-tag-teal">${window.field_settings.field_types[field_type]?.label || dt_shared.escape(field_type.replace('_', ' '))}</span>`;
     let private_tag = ``;
     if (field_settings['private']) {
@@ -1504,7 +1505,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                     <input name="edit-field-custom-name" id="edit-field-custom-name" type="text" value="${dt_shared.escape(field_settings['name'])}">
-                    <button class="button small expand_translations" name="translate-label-button" data-translation-type="field-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">
+                    <button class="button small expand_translations" name="translate-label-button" data-translation-type="field-label" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${translations_count})
                     </button>
@@ -1529,8 +1530,8 @@ jQuery(document).ready(function ($) {
               <td>
                   <div class="input-group">
                       <input name="edit-field-custom-name" id="edit-field-custom-name" type="text" value="${dt_shared.escape(field_settings['name'])}">
-                      <button class="button small" id="remove-custom-name" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">Remove Custom Name</button>
-                      <button class="button small expand_translations" name="translate-label-button" data-translation-type="field-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">
+                      <button class="button small" id="remove-custom-name" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}">Remove Custom Name</button>
+                      <button class="button small expand_translations" name="translate-label-button" data-translation-type="field-label" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}">
                           <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                           (${translations_count})
                       </button>
@@ -1547,7 +1548,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                     <input name="edit-field-description" id="edit-field-description" type="text" value="${dt_shared.escape(field_settings['description'])}">
-                    <button class="button small expand_translations" name="translate-description-button" data-translation-type="field-description" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}">
+                    <button class="button small expand_translations" name="translate-description-button" data-translation-type="field-description" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${description_translations_count})
                     </button>
@@ -1745,7 +1746,7 @@ jQuery(document).ready(function ($) {
             </td>
             <td>
                 <button class="button dt-admin-modal-box-close" type="button">Cancel</button>
-                <button class="button button-primary" type="submit" id="js-edit-field" data-tile-key="${tile_key}" data-field-key="${field_key}">Save</button>
+                <button class="button button-primary" type="submit" id="js-edit-field" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}">Save</button>
             </td>
         </tr>`;
     $('#modal-overlay-content-table').html(modal_html_content);
@@ -1766,7 +1767,7 @@ jQuery(document).ready(function ($) {
                 <label for="new_field_option_name"><b>Label</label></b>
             </td>
             <td>
-                <input type="text" name="new_field_option_name" class="new-field-option-name" data-tile-key="${tile_key}" data-field-key="${field_key}" required>
+                <input type="text" name="new_field_option_name" class="new-field-option-name" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" required>
             </td>
         </tr>
         <tr>
@@ -1792,7 +1793,7 @@ jQuery(document).ready(function ($) {
         <tr class="last-row">
             <td colspan="2">
                 <button class="button dt-admin-modal-box-close" type="button">Cancel</button>
-                <button class="button button-primary" type="submit" id="js-add-field-option" data-tile-key="${tile_key}" data-field-key="${field_key}">Add</button>
+                <button class="button button-primary" type="submit" id="js-add-field-option" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}">Add</button>
             </td>
         </tr>`;
     $('#modal-overlay-content-table').html(modal_html_content);
@@ -1859,7 +1860,7 @@ jQuery(document).ready(function ($) {
 
     let delete_field_option_html_content = '';
     if (field_settings.is_custom || field_option.is_custom) {
-      delete_field_option_html_content = `<a id="delete-field-option-text" class="delete-text" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Delete Field Option</a>`;
+      delete_field_option_html_content = `<a id="delete-field-option-text" class="delete-text" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}">Delete Field Option</a>`;
     }
 
     let key_tag = `<span title="Field option key" class="dt-tag dt-tag-grey">${dt_shared.escape(field_option_key)}</span>`;
@@ -1887,7 +1888,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                   <input name="edit-option-label" id="new-option-name" type="text" value="${dt_shared.escape(field_option['label'])}" required>
-                  <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">
+                  <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}">
                       <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                       (${translations_count})
                   </button>
@@ -1912,8 +1913,8 @@ jQuery(document).ready(function ($) {
               <td>
                   <div class="input-group">
                     <input name="edit-option-label" id="new-option-name" type="text" value="${dt_shared.escape(field_option['label'])}" required>
-                    <button class="button small" id="remove-custom-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Remove Custom Label</button>
-                    <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">
+                    <button class="button small" id="remove-custom-label" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}">Remove Custom Label</button>
+                    <button class="button expand_translations" name="translate-label-button" data-translation-type="field-option-label" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${translations_count})
                     </button>
@@ -1931,7 +1932,7 @@ jQuery(document).ready(function ($) {
             <td>
                 <div class="input-group">
                     <input name="edit-option-description" id="new-option-description" type="text" value="${dt_shared.escape(option_description)}">
-                    <button class="button expand_translations" name="translate-description-button" data-translation-type="field-option-description" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">
+                    <button class="button expand_translations" name="translate-description-button" data-translation-type="field-option-description" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}">
                         <img style="height: 15px; vertical-align: middle" src="${window.field_settings.template_dir}/dt-assets/images/languages.svg">
                         (${description_translations_count})
                     </button>
@@ -1965,7 +1966,7 @@ jQuery(document).ready(function ($) {
             </td>
             <td>
                 <button class="button dt-admin-modal-box-close" type="button">Cancel</button>
-                <button class="button button-primary" type="submit" id="js-edit-field-option" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Save</button>
+                <button class="button button-primary" type="submit" id="js-edit-field-option" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}">Save</button>
             </td>
         </tr>`;
     $('#modal-overlay-content-table').html(modal_html_content);
@@ -2294,11 +2295,11 @@ jQuery(document).ready(function ($) {
         window.field_settings.post_type_tiles[tile_key] = { label: tile_label };
         closeModal();
         $('#no_tile').before(`
-          <div class="sortable-tile" id="${tile_key}">
-              <div class="field-settings-table-tile-name expandable menu-highlight" data-modal="edit-tile" data-key="${tile_key}">
+          <div class="sortable-tile" id="${dt_shared.escape(tile_key)}">
+              <div class="field-settings-table-tile-name expandable menu-highlight" data-modal="edit-tile" data-key="${dt_shared.escape(tile_key)}">
                   <span class="sortable ui-icon ui-icon-arrow-4"></span>
                   <span class="expand-icon">+</span>
-                  <span id="tile-key-${tile_key}" style="vertical-align: sub;">
+                  <span id="tile-key-${dt_shared.escape(tile_key)}" style="vertical-align: sub;">
                       ${tile_label}
                       <svg style="width:24px;height:24px;margin-left:6px;vertical-align:middle;" viewBox="0 0 24 24">
                           <path fill="green" d="M20,4C21.11,4 22,4.89 22,6V18C22,19.11 21.11,20 20,20H4C2.89,20 2,19.11 2,18V6C2,4.89 2.89,4 4,4H20M8.5,15V9H7.25V12.5L4.75,9H3.5V15H4.75V11.5L7.3,15H8.5M13.5,10.26V9H9.5V15H13.5V13.75H11V12.64H13.5V11.38H11V10.26H13.5M20.5,14V9H19.25V13.5H18.13V10H16.88V13.5H15.75V9H14.5V14A1,1 0 0,0 15.5,15H19.5A1,1 0 0,0 20.5,14Z" />
@@ -2306,9 +2307,9 @@ jQuery(document).ready(function ($) {
                   </span>
                   <span class="edit-icon"></span>
               </div>
-              <div class="tile-rundown-elements" data-parent-tile-key="${tile_key}">
+              <div class="tile-rundown-elements" data-parent-tile-key="${dt_shared.escape(tile_key)}">
                   <div class="field-settings-table-field-name expandable add-new-item">
-                      <span class="add-new-field" data-parent-tile-key="${tile_key}">
+                      <span class="add-new-field" data-parent-tile-key="${dt_shared.escape(tile_key)}">
                           <a>add new field</a>
                       </span>
                   </div>
@@ -2393,10 +2394,10 @@ jQuery(document).ready(function ($) {
         let field_key = response['key'];
         all_settings.post_type_settings.fields[field_key] = response;
         let new_field_nonexpandable_html = `
-          <div class="sortable-field" id="${field_key}" data-parent-tile-key="${tile_key}">
-              <div class="field-settings-table-field-name submenu-highlight" id="${field_key}" data-parent-tile-key="${tile_key}" data-key="${field_key}" data-modal="edit-field">
+          <div class="sortable-field" id="${dt_shared.escape(field_key)}" data-parent-tile-key="${dt_shared.escape(tile_key)}">
+              <div class="field-settings-table-field-name submenu-highlight" id="${dt_shared.escape(field_key)}" data-parent-tile-key="${dt_shared.escape(tile_key)}" data-key="${dt_shared.escape(field_key)}" data-modal="edit-field">
                  <span class="sortable ui-icon ui-icon-arrow-4"></span>
-                  <span class="field-name-content" data-parent-tile="${tile_key}" data-key="${field_key}">
+                  <span class="field-name-content" data-parent-tile="${dt_shared.escape(tile_key)}" data-key="${dt_shared.escape(field_key)}">
                       ${new_field_name}
                       <svg style="width:24px;height:24px;margin-left:6px;vertical-align:middle;" viewBox="0 0 24 24">
                           <path fill="green" d="M20,4C21.11,4 22,4.89 22,6V18C22,19.11 21.11,20 20,20H4C2.89,20 2,19.11 2,18V6C2,4.89 2.89,4 4,4H20M8.5,15V9H7.25V12.5L4.75,9H3.5V15H4.75V11.5L7.3,15H8.5M13.5,10.26V9H9.5V15H13.5V13.75H11V12.64H13.5V11.38H11V10.26H13.5M20.5,14V9H19.25V13.5H18.13V10H16.88V13.5H15.75V9H14.5V14A1,1 0 0,0 15.5,15H19.5A1,1 0 0,0 20.5,14Z" />
@@ -2408,11 +2409,11 @@ jQuery(document).ready(function ($) {
       `;
 
         let new_field_expandable_html = `
-            <div class="sortable-field" data-parent-tile-key="${tile_key}" data-key="${field_key}">
-                <div class="field-settings-table-field-name expandable submenu-highlight" data-parent-tile-key="${tile_key}" data-key="${field_key}" data-modal="edit-field">
+            <div class="sortable-field" data-parent-tile-key="${dt_shared.escape(tile_key)}" data-key="${dt_shared.escape(field_key)}">
+                <div class="field-settings-table-field-name expandable submenu-highlight" data-parent-tile-key="${dt_shared.escape(tile_key)}" data-key="${dt_shared.escape(field_key)}" data-modal="edit-field">
                    <span class="sortable ui-icon ui-icon-arrow-4"></span>
                     <span class="expand-icon">+</span>
-                    <span class="field-name-content" data-parent-tile="${tile_key}" data-key="${field_key}">
+                    <span class="field-name-content" data-parent-tile="${dt_shared.escape(tile_key)}" data-key="${dt_shared.escape(field_key)}">
                         ${new_field_name}
                         <svg style="width:24px;height:24px;margin-left:6px;vertical-align:middle;" viewBox="0 0 24 24">
                             <path fill="green" d="M20,4C21.11,4 22,4.89 22,6V18C22,19.11 21.11,20 20,20H4C2.89,20 2,19.11 2,18V6C2,4.89 2.89,4 4,4H20M8.5,15V9H7.25V12.5L4.75,9H3.5V15H4.75V11.5L7.3,15H8.5M13.5,10.26V9H9.5V15H13.5V13.75H11V12.64H13.5V11.38H11V10.26H13.5M20.5,14V9H19.25V13.5H18.13V10H16.88V13.5H15.75V9H14.5V14A1,1 0 0,0 15.5,15H19.5A1,1 0 0,0 20.5,14Z" />
@@ -2426,7 +2427,7 @@ jQuery(document).ready(function ($) {
                         <span class="sortable ui-icon ui-icon-arrow-4"></span>
                         <span class="field-name-content">default blank</span>
                     </div>
-                    <div class="field-settings-table-field-option new-field-option" data-parent-tile-key="${tile_key}" data-field-key="${field_key}">
+                    <div class="field-settings-table-field-option new-field-option" data-parent-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}">
                         <span class="sortable ui-icon ui-icon-arrow-4"></span>
                         <span class="field-name-content">new field option</span>
                     </div>
@@ -2639,13 +2640,13 @@ jQuery(document).ready(function ($) {
         let new_field_option_html = `
           <div class="field-settings-table-field-option">
              <span class="sortable ui-icon ui-icon-arrow-4"></span>
-              <span class="field-name-content" data-parent-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${new_field_option_key}" >
+              <span class="field-name-content" data-parent-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(new_field_option_key)}" >
                   ${field_option_name}
                   <svg style="width:24px;height:24px;margin-left:6px;vertical-align:middle;" viewBox="0 0 24 24">
                       <path fill="green" d="M20,4C21.11,4 22,4.89 22,6V18C22,19.11 21.11,20 20,20H4C2.89,20 2,19.11 2,18V6C2,4.89 2.89,4 4,4H20M8.5,15V9H7.25V12.5L4.75,9H3.5V15H4.75V11.5L7.3,15H8.5M13.5,10.26V9H9.5V15H13.5V13.75H11V12.64H13.5V11.38H11V10.26H13.5M20.5,14V9H19.25V13.5H18.13V10H16.88V13.5H15.75V9H14.5V14A1,1 0 0,0 15.5,15H19.5A1,1 0 0,0 20.5,14Z" />
                   </svg>
               </span>
-              <span class="edit-icon" data-modal="edit-field-option" data-parent-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${new_field_option_key}"></span>
+              <span class="edit-icon" data-modal="edit-field-option" data-parent-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(new_field_option_key)}"></span>
           </div>`;
         $(
           `.new-field-option[data-parent-tile-key="${tile_key}"][data-field-key="${field_key}"]`,
@@ -2906,7 +2907,7 @@ jQuery(document).ready(function ($) {
         </table>
         <div class="translations-save-row">
             <button type="button" class="button cancel-translations-button">Cancel</button>
-            <button type="button" class="button button-primary save-translations-button" data-translation-type="${translation_type}" data-post-type="${post_type}" data-tile-key="${tile_key}" data-field-key="${field_key}" data-field-option-key="${dt_shared.escape(field_option_key)}">Save</button>
+            <button type="button" class="button button-primary save-translations-button" data-translation-type="${translation_type}" data-post-type="${post_type}" data-tile-key="${dt_shared.escape(tile_key)}" data-field-key="${dt_shared.escape(field_key)}" data-field-option-key="${dt_shared.escape(field_option_key)}">Save</button>
         </div>`;
 
     enableModalBackDiv('modal-back-translations');

@@ -339,6 +339,36 @@ class Hidden_Values_Test extends WP_UnitTestCase {
         }
     }
 
+    public function test_unsafe_tile_and_field_keys_are_refused() {
+        get_user_by( 'id', $this->viewer )->add_cap( 'manage_dt' );
+        wp_set_current_user( $this->viewer );
+        $bad = 'x"onclick="alert(1)';
+        $this->import(
+            [ 'groups' => [], $bad => [ 'label_singular' => 'Bad' ] ],
+            [
+                'groups' => [ 'tiles' => [ $bad => [ 'import_meta' => true, 'fields' => [ $bad, 'good_field' ] ], 'good_tile' => [ 'import_meta' => true ] ] ],
+                $bad => [ 'import_meta' => true ],
+            ],
+            [ 'groups' => [ $bad => [ 'label' => 'Bad' ], 'good_tile' => [ 'label' => 'Good' ] ] ],
+            [ 'groups' => [ $bad => [ 'name' => 'Bad' ], 'good_field' => [ 'name' => 'Good', 'type' => 'text' ] ] ]
+        );
+        $status = function ( $route, $params ) {
+            $request = new WP_REST_Request( 'POST', "/dt-admin-settings/$route" );
+            $request->set_body_params( $params + [ 'post_type' => 'groups' ] );
+            return rest_do_request( $request )->get_status();
+        };
+        $this->assertSame( 400, $status( 'edit-tile', [ 'tile_key' => $bad, 'tile_label' => 'Bad' ] ) );
+        $this->assertSame( 400, $status( 'edit-translations', [ 'tile_key' => 'other', 'field_key' => $bad, 'translation_type' => 'field-label', 'translations' => '{}' ] ) );
+        $this->assertSame( 400, $status( 'edit-tile', [ 'post_type' => $bad, 'tile_key' => 'other', 'tile_label' => 'Bad' ] ) );
+        $this->assertSame( 200, $status( 'edit-tile', [ 'tile_key' => 'other', 'tile_label' => 'Other name' ] ) );
+        $order = [ 'tile_priority' => 1, 'order' => [] ];
+        $this->assertSame( 200, $status( 'update-tiles-and-fields-order', [ 'dt_custom_tiles_and_fields_ordered' => [ $bad => $order, 'other' => $order ] ] ) );
+
+        $this->assertEqualsCanonicalizing( [ 'good_tile', 'other' ], array_keys( get_option( 'dt_custom_tiles' )['groups'] ) );
+        $this->assertSame( [ 'good_field' ], array_keys( get_option( 'dt_field_customizations' )['groups'] ) );
+        $this->assertArrayNotHasKey( $bad, get_option( 'dt_custom_post_types', [] ) );
+    }
+
     private function import( array $post_types, array $selections, array $tiles = [], array $fields = [] ) {
         require_once get_template_directory() . '/dt-core/admin/menu/tabs/abstract-tabs-base.php';
         require_once get_template_directory() . '/dt-core/admin/menu/tabs/tab-imports.php';

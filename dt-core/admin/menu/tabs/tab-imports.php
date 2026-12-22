@@ -97,6 +97,10 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                 $uploaded_config = json_decode( base64_decode( sanitize_text_field( wp_unslash( $_POST['dt_import_uploaded_config'] ) ) ), true );
                 $import_selections = json_decode( sanitize_text_field( wp_unslash( $_POST['dt_import_selections'] ) ), true );
 
+                $import_selections = array_filter( is_array( $import_selections ) ? $import_selections : [], function ( $post_type ) {
+                    return Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( [], $post_type );
+                }, ARRAY_FILTER_USE_KEY );
+
                 // If no import selections detected, then revert back to default upload prompt.
                 if ( !empty( $uploaded_config ) && !empty( $import_selections ) ) {
 
@@ -276,7 +280,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                 foreach ( $selections['tiles'] ?? [] as $tile => $tile_config ) {
 
                     // Ignore the no_tile special keyword.
-                    if ( ( $tile !== 'no_tile' ) && isset( $import_config['dt_settings'][$uploaded_config_setting_keys['tiles_settings_key']]['values'][$post_type][$tile] ) ) {
+                    if ( ( $tile !== 'no_tile' ) && Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( $existing_tile_options[$post_type] ?? [], $tile ) && isset( $import_config['dt_settings'][$uploaded_config_setting_keys['tiles_settings_key']]['values'][$post_type][$tile] ) ) {
 
                         // Capture tile settings accordingly based on import meta flag.
                         if ( isset( $tile_config['import_meta'] ) ) {
@@ -310,7 +314,7 @@ class Disciple_Tools_Tab_Imports extends Disciple_Tools_Abstract_Menu_Base{
                     $fields_settings_key = 'fields_settings_key';
 
                     // Ensure a valid field import config can be referenced.
-                    if ( isset( $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field] ) ) {
+                    if ( Disciple_Tools_Admin_Settings_Endpoints::is_known_option_key( $existing_field_options[$post_type] ?? [], $field ) && isset( $import_config['dt_settings'][$uploaded_config_setting_keys[$fields_settings_key]]['values'][$post_type][$field] ) ) {
 
                         // Default to custom settings if available; otherwise just go with the generic flow.
                         if ( isset( $import_config['dt_settings'][$uploaded_config_setting_keys['custom_fields_settings_key']]['values'][$post_type][$field] ) ) {
