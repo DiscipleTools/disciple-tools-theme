@@ -113,7 +113,7 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
             global $wpdb;
             $grid_meta_id = $wpdb->get_var( $wpdb->prepare(
                 "SELECT grid_meta_id FROM $wpdb->dt_location_grid_meta
-                    WHERE post_id = %s AND lat = %s AND lng = %s;", $post_id, $latitude, $longitude ) );
+                    WHERE post_id = %s AND post_type = %s AND lat = %s AND lng = %s;", $post_id, get_post_type( $post_id ), $latitude, $longitude ) );
 
             return $grid_meta_id;
         }
@@ -223,7 +223,7 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
             $status = false;
 
             if ( 'all' === $type ) {
-                $wpdb->delete( $wpdb->dt_location_grid_meta, [ 'post_id' => $post_id ] );
+                $wpdb->delete( $wpdb->dt_location_grid_meta, [ 'post_id' => $post_id, 'post_type' => get_post_type( $post_id ) ] );
                 $status = true;
             }
 
@@ -254,6 +254,7 @@ if ( ! class_exists( 'Location_Grid_Meta' ) ) {
                             $wpdb->dt_location_grid_meta,
                             [
                                 'post_id' => $post_id,
+                                'post_type' => get_post_type( $post_id ),
                                 'grid_meta_id' => $grid_meta_id,
                             ]
                         );
