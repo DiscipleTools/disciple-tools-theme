@@ -404,7 +404,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 a2.object_id as from_id,
                 p.post_title as to_name,
                 p.ID as to_id,
-                a2.field_type as connection_direction,
+                IF( a2.field_type IN ( 'connection to', 'connection from' ), a2.field_type, a2.object_note ) as connection_direction,
                 a2.action
             FROM (
                 SELECT

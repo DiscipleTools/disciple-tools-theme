@@ -161,6 +161,25 @@ class Hidden_Values_Test extends WP_UnitTestCase {
         $this->assertSame( [ 'Open' ], array_column( $rows, 'post_title' ) );
     }
 
+    public function test_baptism_highlights_keep_baptizer_and_baptized_apart() {
+        $mine = $this->contact( $this->owner, [ 'title' => 'Baptized', 'assigned_to' => $this->owner ] );
+        $baptizer = $this->contact( $this->owner, [ 'title' => 'Baptizer' ] );
+        $this->assertNotWPError( DT_Posts::update_post( 'contacts', $mine, [
+            'baptism_date' => '2026-01-05',
+            'baptized_by' => [ 'values' => [ [ 'value' => $baptizer ] ] ],
+        ], true, false ) );
+        require_once get_template_directory() . '/dt-metrics/charts-base.php';
+        require_once get_template_directory() . '/dt-metrics/personal/activity-highlights.php';
+        $method = new ReflectionMethod( 'Disciple_Tools_Metrics_Personal_Activity_Highlights', 'get_baptisms_by_others' );
+        $rows = $method->invoke( null, null, null );
+        $this->assertNotEmpty( $rows );
+        foreach ( $rows as $row ) {
+            $baptizer_is_from = $row['connection_direction'] === 'connection to';
+            $this->assertSame( 'Baptizer', $baptizer_is_from ? $row['from_name'] : $row['to_name'] );
+            $this->assertSame( 'Baptized', $baptizer_is_from ? $row['to_name'] : $row['from_name'] );
+        }
+    }
+
     public function test_generation_map_hides_private_contacts() {
         $child = $this->contact( $this->owner, [ 'title' => 'Open child' ] );
         $private = $this->contact( $this->owner, [ 'title' => 'Private parent', 'type' => 'personal', 'coaching' => [ 'values' => [ [ 'value' => $child ] ] ] ] );
