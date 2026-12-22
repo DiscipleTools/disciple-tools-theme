@@ -514,6 +514,7 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
             if ( empty( $parts['public_key'] ) ) { // fail if not specific contact
                 return false;
             }
+            $this->determine_post_id( $parts );
             if ( empty( $parts['post_id'] ) ) { // fail if no post id
                 return false;
             }

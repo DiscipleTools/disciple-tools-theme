@@ -98,4 +98,22 @@ class Magic_URL_Rest_Verify_Test extends WP_UnitTestCase {
     public function test_empty_key_with_post_id_fails() {
         $this->assertFalse( $this->verify( 'type_b', 'mltest_type_b_magic_key', '' ) );
     }
+
+    private function key_url_parts( $type, $public_key ) {
+        $_SERVER['HTTP_HOST'] = wp_parse_url( get_site_url(), PHP_URL_HOST );
+        $_SERVER['REQUEST_URI'] = wp_parse_url( get_site_url(), PHP_URL_PATH ) . '/' . $this->root . '/' . $type . '/' . $public_key;
+        return ( new DT_Magic_URL( $this->root ) )->is_valid_key_url( 'type_a' );
+    }
+
+    public function test_key_url_returns_the_post_id() {
+        $parts = $this->key_url_parts( 'type_a', 'key_a' );
+        $this->assertIsArray( $parts );
+        $this->assertSame( $this->contact_id, (int) $parts['post_id'] );
+    }
+
+    public function test_key_url_with_a_wrong_key_or_type_fails() {
+        $this->assertFalse( $this->key_url_parts( 'type_a', 'key_b' ) );
+        $this->assertFalse( $this->key_url_parts( 'type_a', '' ) );
+        $this->assertFalse( $this->key_url_parts( 'type_b', 'key_b' ) );
+    }
 }
