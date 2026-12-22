@@ -120,15 +120,17 @@ class DT_Posts extends Disciple_Tools_Posts {
     }
 
     /**
-     * Comment meta from a request, without the storage keys that only the upload endpoint may set.
-     * WordPress unslashes meta keys, and the database compares them without case.
+     * Comment meta from a request, without the storage keys that only the upload endpoint may set and the reactions that
+     * only their own endpoint may set. The database ignores case, accents and invisible characters in names.
      */
     public static function remove_comment_storage_keys( $comment_meta ): array {
         if ( !is_array( $comment_meta ) ){
             return [];
         }
         return array_filter( $comment_meta, function ( $key ){
-            return !in_array( strtolower( trim( wp_unslash( (string) $key ) ) ), array_map( 'strtolower', self::get_comment_storage_meta_keys() ), true );
+            $key = strtolower( (string) $key );
+            return preg_match( '/^[a-z0-9_-]+$/D', $key ) && strpos( $key, 'reaction' ) !== 0
+                && !in_array( $key, array_map( 'strtolower', self::get_comment_storage_meta_keys() ), true );
         }, ARRAY_FILTER_USE_KEY );
     }
 
@@ -1584,7 +1586,8 @@ class DT_Posts extends Disciple_Tools_Posts {
             return new WP_Error( __FUNCTION__, 'You do not have permission for this', [ 'status' => 403 ] );
         }
         $comment = get_comment( $comment_id );
-        if ( !$comment || (int) $comment->comment_post_ID !== $post_id || strpos( $reaction, 'reaction_' ) !== 0 ){
+        if ( !$comment || (int) $comment->comment_post_ID !== $post_id || strpos( $reaction, 'reaction_' ) !== 0
+            || in_array( $comment->comment_approved, [ 'trash', 'spam' ], true ) ){
             return new WP_Error( __FUNCTION__, 'Comment or reaction not found', [ 'status' => 404 ] );
         }
         $user_id = get_current_user_id();
