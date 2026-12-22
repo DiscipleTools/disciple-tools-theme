@@ -1259,7 +1259,7 @@ class Disciple_Tools_Mapping_Queries {
         $list = [];
         if ( is_array( $results ) ) {
             foreach ( $results as $result ) {
-                $list[$result['grid_id']] = $result;
+                $list[$result['grid_id'] ?? ''] = $result;
             }
         }
 
@@ -1544,7 +1544,7 @@ class Disciple_Tools_Mapping_Queries {
         $list = [];
         if ( is_array( $results ) ) {
             foreach ( $results as $result ) {
-                $list[$result['grid_id']] = $result;
+                $list[$result['grid_id'] ?? ''] = $result;
             }
         }
 
@@ -1780,7 +1780,7 @@ class Disciple_Tools_Mapping_Queries {
         $list = [];
         if ( is_array( $results ) ) {
             foreach ( $results as $result ) {
-                $list[$result['grid_id']] = $result;
+                $list[$result['grid_id'] ?? ''] = $result;
             }
         }
 
@@ -1934,7 +1934,7 @@ class Disciple_Tools_Mapping_Queries {
         $list = [];
         if ( is_array( $results ) ) {
             foreach ( $results as $result ) {
-                $list[$result['grid_id']] = $result;
+                $list[$result['grid_id'] ?? ''] = $result;
             }
         }
 
@@ -2100,7 +2100,7 @@ class Disciple_Tools_Mapping_Queries {
         $list = [];
         if ( is_array( $results ) ) {
             foreach ( $results as $result ) {
-                $list[$result['grid_id']] = $result;
+                $list[$result['grid_id'] ?? ''] = $result;
             }
         }
 
