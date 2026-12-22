@@ -1470,9 +1470,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
 
                 $zip = new ZipArchive();
                 if ( $zip->open( $local_zip_path ) === true ) {
-                    $extracted = $zip->extractTo( $local_download_dir_path );
+                    $zip->extractTo( $local_download_dir_path );
+                    $expected = $zip->statName( $file_name . '.tsv' );
                     $zip->close();
-                    if ( !$extracted && file_exists( $local_unzipped_path ) ) {
+                    // some PHP versions don't report damaged data
+                    if ( file_exists( $local_unzipped_path ) && ( !$expected || hash_file( 'crc32b', $local_unzipped_path ) !== sprintf( '%08x', $expected['crc'] & 0xffffffff ) ) ) {
                         unlink( $local_unzipped_path );
                     }
                 } else {
