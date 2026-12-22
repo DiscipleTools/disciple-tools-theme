@@ -839,7 +839,7 @@ class Disciple_Tools_Posts_Endpoints {
         return DT_Posts::get_post_field_settings( $url_params['post_type'] );
     }
 
-    public function request_record_access( WP_REST_Request $request ): string {
+    public function request_record_access( WP_REST_Request $request ) {
         $url_params = $request->get_url_params();
 
         return DT_Posts::request_record_access( $url_params['post_type'], $url_params['id'] );

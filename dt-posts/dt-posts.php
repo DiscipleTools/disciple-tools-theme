@@ -3002,7 +3002,7 @@ class DT_Posts extends Disciple_Tools_Posts {
         }
 
         $existing_post = self::get_post( $post_type, $post_id, false, false );
-        if ( ! $existing_post ) {
+        if ( ! $existing_post || is_wp_error( $existing_post ) ) {
             return new WP_Error( __FUNCTION__, 'post does not exist', [ 'status' => 404 ] );
         }
 

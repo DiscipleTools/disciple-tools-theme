@@ -1787,6 +1787,7 @@ class Disciple_Tools_Posts
         self::purge_post_storage_objects( $post_type, $post_id );
 
         $post_title = $wpdb->get_var( $wpdb->prepare( "SELECT post_title FROM $wpdb->posts WHERE ID = %d AND post_type = %s", $post_id, $post_type ) );
+        $wp_post = get_post( $post_id );
 
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_notifications WHERE post_id = %s", $post_id ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_share WHERE post_id = %s", $post_id ) );
@@ -1796,6 +1797,10 @@ class Disciple_Tools_Posts
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_activity_log WHERE object_id = %s", $post_id ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_post_user_meta WHERE post_id = %s", $post_id ) );
         $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->dt_location_grid_meta WHERE post_id = %s AND post_type = %s", $post_id, $post_type ) );
+
+        if ( $wp_post ) {
+            clean_post_cache( $wp_post );
+        }
 
         dt_activity_insert( [
             'action' => 'record_deleted',
