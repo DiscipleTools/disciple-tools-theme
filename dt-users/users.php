@@ -50,6 +50,16 @@ class Disciple_Tools_Users
         return DT_Posts::can_update( 'contacts', $contact_id ) && ( empty( self::get_user_for_contact( $contact_id ) ) || DT_Posts::can_link_users() );
     }
 
+    /**
+     * Whether the current user may change the roles and sources of this user. Only administrators may do so for
+     * administrators, and only D.T admins for D.T admins.
+     */
+    private static function can_change_rights_of( int $user_id ): bool {
+        $user = get_userdata( $user_id );
+        return current_user_can( 'promote_user', $user_id )
+            || ( current_user_can( 'manage_dt' ) && $user && !in_array( 'administrator', (array) $user->roles, true ) );
+    }
+
     public static function current_user_can_upgrade_users(){
         return current_user_can( 'promote_users' ) || current_user_can( 'manage_dt' );
     }
@@ -878,14 +888,14 @@ class Disciple_Tools_Users
             return self::remove_date_availability( $body['remove_unavailability'], $user->ID );
         }
         if ( isset( $body['save_roles'] ) ){
-            if ( !self::current_user_can_upgrade_users() ){
+            if ( !self::current_user_can_upgrade_users() || !self::can_change_rights_of( (int) $user->ID ) ){
                 return new WP_Error( __METHOD__, 'Missing Permissions', [ 'status' => 403 ] );
             }
             return self::save_user_roles( $user_id, $body['save_roles'] );
         }
         if ( isset( $body['allowed_sources'] ) ){
             // If the current user can't promote users or edit this particular user, bail.
-            if ( !current_user_can( 'promote_users' ) ) {
+            if ( !current_user_can( 'promote_users' ) || !self::can_change_rights_of( (int) $user->ID ) ) {
                 return false;
             }
             $allowed_sources = [];
