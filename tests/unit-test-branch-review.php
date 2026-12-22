@@ -438,6 +438,10 @@ class Branch_Review_Test extends WP_UnitTestCase {
         };
         $this->assertFalse( $has_response( 'contact_phone_a1b', 'key_select' ) );
         $this->assertFalse( $has_response( 'contact_phone', 'multi_select' ) );
+        $args = [ 'field_key' => 'contact_phone_a1b', 'field_type' => true, 'field_values' => [ 'x' ] ];
+        Disciple_Tools_Mapping_Queries::post_type_geojson( 'contacts', $args );
+        global $wpdb;
+        $this->assertStringNotContainsString( 'contact_phone_a1b', $wpdb->last_query );
         $this->assertTrue( $has_response( 'overall_status', 'key_select' ) );
     }
 

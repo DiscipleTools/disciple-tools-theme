@@ -1341,7 +1341,7 @@ class Disciple_Tools_Mapping_Queries {
             $shared_user_condition_sql = "AND (field_shared_with.user_id = ". $args['user_id'] .")";
         }
 
-        if ( isset( $args['field_key'], $args['field_type'] ) && in_array( $args['field_type'], [ 'key_select', 'multi_select' ] ) ){
+        if ( isset( $args['field_key'], $args['field_type'] ) && in_array( $args['field_type'], [ 'key_select', 'multi_select' ], true ) ){
             $prepared_query = $wpdb->prepare( "
                 SELECT DISTINCT p.post_title AS name, lgm.post_id, lgm.lng, lgm.lat
                   FROM $wpdb->dt_location_grid_meta AS lgm
@@ -1357,7 +1357,7 @@ class Disciple_Tools_Mapping_Queries {
                   LIMIT %d, %d;
               ", $post_type, $args['field_key'], $offset, $limit );
 
-        } elseif ( isset( $args['field_type'] ) && $args['field_type'] == 'user_select' ){
+        } elseif ( isset( $args['field_type'] ) && $args['field_type'] === 'user_select' ){
             $prepared_query = $wpdb->prepare("
                 SELECT DISTINCT u.display_name AS name, um.meta_value AS post_id, lgm.lng, lgm.lat
                   FROM $wpdb->dt_location_grid_meta AS lgm
