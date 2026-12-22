@@ -104,8 +104,8 @@ class DT_Metrics_Groups_Genmap extends DT_Metrics_Chart_Base
             ];
             $query = $this->get_query( $post_type, $params['p2p_type'], $params['p2p_direction'], $filters );
 
-            // Private contacts the viewer can't view keep their place in the tree, but not their details.
-            $hidden_ids = $post_type === 'contacts' ? array_flip( DT_Posts::get_hidden_private_contact_ids( array_column( $query, 'id' ) ) ) : [];
+            // Private contacts the viewer can't view don't show their details. They stay only to connect the records below them.
+            $hidden_ids = array_flip( DT_Posts::get_hidden_private_contact_ids( array_column( $query, 'id' ) ) );
             foreach ( $query as &$row ) {
                 if ( isset( $hidden_ids[ (int) $row['id'] ] ) ) {
                     $row = array_merge( $row, [ 'name' => '', 'status' => '', 'group_type' => '', 'shared' => 0, 'hidden' => true ] );
