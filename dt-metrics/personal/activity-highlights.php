@@ -466,6 +466,8 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 c.comment_post_ID = p.ID
             WHERE
                 user_id = %d
+            AND
+                c.comment_approved IN ( '0', '1' )
             AND 1=1 "
                             . ( $from ? ' AND comment_date >= %s ' : '' )
                             . ( $to ? ' AND comment_date <= %s ' : '' )
@@ -477,9 +479,11 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
         $rows = $wpdb->get_results( $sql, ARRAY_A );
         // phpcs:enable
 
-        foreach ( $rows ?? [] as &$comment ){
+        $rows = $rows ?? [];
+        foreach ( $rows as &$comment ){
             $comment['comment_content'] = wp_kses( $comment['comment_content'], DT_Posts::$allowable_comment_tags );
         }
+        unset( $comment );
 
         return self::filter_viewable( $rows, [ 'ID' ] );
     }
@@ -493,6 +497,9 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
      */
     private static function filter_viewable( $rows, array $id_columns ): array {
         $can_view = [];
+        foreach ( $id_columns as $column ){
+            _prime_post_caches( array_unique( array_map( 'intval', array_column( $rows ?? [], $column ) ) ), false );
+        }
         return array_values( array_filter( $rows ?? [], function ( $row ) use ( $id_columns, &$can_view ){
             foreach ( $id_columns as $column ){
                 $id = (int) $row[$column];
@@ -533,6 +540,8 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 cm.meta_value = %d
             AND
                 cm.meta_key REGEXP '^reaction_'
+            AND
+                c.comment_approved IN ( '0', '1' )
             AND 1=1 "
                             . ( $from ? ' AND comment_date >= %s ' : '' )
                             . ( $to ? ' AND comment_date <= %s ' : '' )
@@ -541,7 +550,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
             LIMIT 1000
             ', $prepare_args);
 
-        $rows = $wpdb->get_results( $sql, ARRAY_A );
+        $rows = self::filter_viewable( $wpdb->get_results( $sql, ARRAY_A ), [ 'ID' ] );
         // phpcs:enable
 
         $reaction_options = apply_filters( 'dt_comments_reaction_options', dt_get_site_custom_lists( 'comment_reaction_options' ) );
@@ -553,7 +562,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                 $reaction_key = str_replace( 'reaction_', '', $row['reaction_type'] );
                 $reaction = isset( $reaction_options[$reaction_key] ) ? $reaction_options[$reaction_key] : null;
 
-                if ( !$reaction || !DT_Posts::can_view( $row['post_type'], (int) $row['ID'] ) ) { continue; }
+                if ( !$reaction ) { continue; }
 
                 $reaction['key'] = $reaction_key;
 
@@ -564,7 +573,7 @@ class Disciple_Tools_Metrics_Personal_Activity_Highlights extends DT_Metrics_Cha
                         : [ $reaction ],
                 ], $row);
 
-                $comments['comment_content'] = wp_kses( $comments['comment_content'] ?? '', DT_Posts::$allowable_comment_tags );
+                $comments[$comment_id]['comment_content'] = wp_kses( $row['comment_content'], DT_Posts::$allowable_comment_tags );
             }
         }
 
