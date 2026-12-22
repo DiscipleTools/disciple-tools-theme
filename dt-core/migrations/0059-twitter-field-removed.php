@@ -14,12 +14,7 @@ class Disciple_Tools_Migration_0059 extends Disciple_Tools_Migration {
         }
 
         $custom_field_options = dt_get_option( 'dt_field_customizations' );
-        $existing = $custom_field_options['contacts']['contact_twitter'] ?? $custom_field_options['contacts']['twitter'] ?? [];
-
-        //if already disabled then skip
-        if ( isset( $existing['enabled'] ) && $existing['enabled'] === false ) {
-            return;
-        }
+        $existing = $custom_field_options['contacts']['contact_twitter'] ?? [];
 
         //if not used then skip
         global $wpdb;
@@ -30,7 +25,9 @@ class Disciple_Tools_Migration_0059 extends Disciple_Tools_Migration {
 
         //create a record in the field customizations.
         $existing['name'] = $existing['name'] ?? 'Twitter';
-        $existing['icon'] = $existing['icon'] ?? get_template_directory_uri() . '/dt-assets/images/twitter.svg?v=2';
+        if ( empty( $existing['icon'] ) && empty( $existing['font-icon'] ) ) {
+            $existing['icon'] = get_template_directory_uri() . '/dt-assets/images/twitter.svg?v=2';
+        }
         $existing['enabled'] = $existing['enabled'] ?? true;
         $existing['type'] = 'communication_channel';
         $existing['tile'] = $existing['tile'] ?? 'details';
