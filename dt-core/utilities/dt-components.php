@@ -411,7 +411,7 @@ class DT_Components
 
             // If already an array with all needed data, enhance with URLs (always regenerate to refresh expired presigned URLs)
             if ( is_array( $file ) ) {
-                $file_type = $file['type'] ?? '';
+                $file_type = is_string( $file['type'] ?? '' ) ? $file['type'] ?? '' : '';
 
                 // Add file URL
                 if ( DT_Storage_API::is_enabled() ) {

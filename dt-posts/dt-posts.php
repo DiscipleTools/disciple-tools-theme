@@ -122,6 +122,21 @@ class DT_Posts extends Disciple_Tools_Posts {
     }
 
     /**
+     * Drop the URLs from file fields before saving. They are generated from the storage key when a record is shown.
+     */
+    private static function remove_file_urls( string $post_type, array $fields ): array {
+        $field_settings = self::get_post_field_settings( $post_type );
+        foreach ( $fields as $field_key => $files ){
+            if ( ( $field_settings[$field_key]['type'] ?? '' ) === 'file_upload' && is_array( $files ) ){
+                $fields[$field_key] = array_map( function ( $file ){
+                    return is_array( $file ) ? array_diff_key( $file, array_flip( [ 'url', 'thumbnail_url', 'large_thumbnail_url' ] ) ) : $file;
+                }, $files );
+            }
+        }
+        return $fields;
+    }
+
+    /**
      * Comment meta from a request, without the storage keys that only the upload endpoint may set and the reactions that
      * only their own endpoint may set. The database ignores case, accents and invisible characters in names.
      */
@@ -170,6 +185,7 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( is_wp_error( $restricted ) ){
             return $restricted;
         }
+        $fields = self::remove_file_urls( $post_type, $fields );
         $initial_fields = $fields;
         $post_settings = self::get_post_settings( $post_type );
 
@@ -527,6 +543,7 @@ class DT_Posts extends Disciple_Tools_Posts {
         if ( is_wp_error( $restricted ) ){
             return $restricted;
         }
+        $fields = self::remove_file_urls( $post_type, $fields );
         //check to see if we want to update this record.
         $continue = apply_filters( 'dt_update_post_check_proceed', true, $fields, $post_type );
         if ( is_wp_error( $continue ) ){
