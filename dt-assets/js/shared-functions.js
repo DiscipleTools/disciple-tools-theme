@@ -726,8 +726,10 @@ window.SHAREDFUNCTIONS = {
   },
   get_months_labels(format = 'long') {
     let langcode = window.SHAREDFUNCTIONS.get_langcode();
-    const int_format = new Intl.DateTimeFormat(langcode, { month: format })
-      .format;
+    const int_format = new Intl.DateTimeFormat(langcode, {
+      month: format,
+      timeZone: 'UTC',
+    }).format;
     return [...Array(12).keys()].map((month) =>
       int_format(new Date(Date.UTC(2021, month, 1))),
     );
