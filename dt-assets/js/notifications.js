@@ -76,9 +76,16 @@ function mark_all_viewed() {
     .fail(window.handleAjaxError);
 }
 
+// WordPress can store titles already encoded ("Tom &amp; Jerry").
+const decode_title = (title) =>
+  String(title ?? '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+
 const notification_group_header = (record_title) => `
 <div class="cell notification-group-header">
-    ${window.SHAREDFUNCTIONS.escapeHTML(record_title)}
+    ${window.SHAREDFUNCTIONS.escapeHTML(decode_title(record_title))}
 </div>
 `;
 
