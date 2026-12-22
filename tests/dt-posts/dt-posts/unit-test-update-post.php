@@ -638,4 +638,58 @@ class DT_Posts_DT_Posts_Update_Post extends WP_UnitTestCase {
         $this->assertSame( 'milestone_reading_bible', $result['milestones'][1] );
         $this->assertSame( 'milestone_belief', $result['milestones'][2] );
     }
+
+    private function force_emails( array $stored, callable $sent ) {
+        $contact = DT_Posts::create_post( 'contacts', [
+            'name' => 'Force Values Test',
+            'contact_email' => [ 'values' => array_map( fn( $email ) => [ 'value' => $email ], $stored ) ],
+        ], true, false );
+        $this->assertNotWPError( $contact );
+        $keys = array_column( $contact['contact_email'] ?? [], 'key', 'value' );
+        $result = DT_Posts::update_post( 'contacts', $contact['ID'], [
+            'contact_email' => [ 'values' => $sent( $keys ), 'force_values' => true ],
+        ], true, false );
+        $this->assertNotWPError( $result );
+        return [ $keys, array_column( $result['contact_email'] ?? [], 'value', 'key' ) ];
+    }
+
+    /**
+     * @testdox force_values: communication channel values sent without a key
+     */
+    public function test_force_values_keeps_resent_communication_channels() {
+        $cases = [
+            'same value' => [ [ 'a@example.com' ], [ 'a@example.com' ] ],
+            'fewer values' => [ [ 'a@example.com', 'b@example.com' ], [ 'b@example.com' ] ],
+            'one kept, one new' => [ [ 'a@example.com', 'b@example.com' ], [ 'b@example.com', 'c@example.com' ] ],
+            'all new' => [ [ 'a@example.com' ], [ 'c@example.com' ] ],
+            'none' => [ [ 'a@example.com' ], [] ],
+            'no stored value' => [ [], [ 'a@example.com' ] ],
+        ];
+        foreach ( $cases as $name => [ $stored, $sent ] ) {
+            [ $keys, $result ] = $this->force_emails( $stored, fn() => array_map( fn( $email ) => [ 'value' => $email ], $sent ) );
+            $this->assertEqualsCanonicalizing( $sent, array_values( $result ), $name );
+            foreach ( array_intersect( $stored, $sent ) as $email ) {
+                $this->assertSame( $email, $result[ $keys[ $email ] ] ?? null, "$name: a kept value keeps its key" );
+            }
+        }
+    }
+
+    /**
+     * @testdox force_values: communication channel values sent with and without keys
+     */
+    public function test_force_values_mixed_communication_channel_keys() {
+        // The stored value is changed by key and sent again as a new value.
+        [ , $result ] = $this->force_emails( [ 'a@example.com' ], fn( $keys ) => [
+            [ 'value' => 'a@example.com' ],
+            [ 'key' => $keys['a@example.com'], 'value' => 'b@example.com' ],
+        ] );
+        $this->assertEqualsCanonicalizing( [ 'a@example.com', 'b@example.com' ], array_values( $result ) );
+
+        // The same value is sent with and without its key.
+        [ $keys, $result ] = $this->force_emails( [ 'a@example.com', 'b@example.com' ], fn( $keys ) => [
+            [ 'key' => $keys['a@example.com'], 'value' => 'a@example.com' ],
+            [ 'value' => 'a@example.com' ],
+        ] );
+        $this->assertSame( [ $keys['a@example.com'] => 'a@example.com' ], $result );
+    }
 }

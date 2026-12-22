@@ -2176,11 +2176,23 @@ class Disciple_Tools_Posts
                     return new WP_Error( __FUNCTION__, 'Invalid key on: ' . $details_key, [ 'status' => 400 ] );
                 }
             }
+            $existing_values = array_column( $existing_contact[$details_key] ?? [], 'value', 'key' );
             //forces values to the giving array
             if ( $existing_contact && isset( $fields[$details_key] ) &&
                  isset( $fields[$details_key]['force_values'] ) &&
                  $fields[$details_key]['force_values'] == true ){
-                foreach ( $existing_contact[$details_key] as $contact_value ){
+                // Give values sent without a key the key of the same stored value, so it is kept instead of deleted.
+                $unmatched_values = array_diff_key( $existing_values, array_flip( array_filter( array_column( $values, 'key' ) ) ) );
+                foreach ( $values as $index => $field ){
+                    if ( isset( $field['value'] ) && !isset( $field['key'] ) && empty( $field['delete'] ) ){
+                        $matching_key = array_search( $field['value'], $unmatched_values, true );
+                        if ( $matching_key !== false ){
+                            $values[$index]['key'] = $matching_key;
+                            unset( $unmatched_values[$matching_key] );
+                        }
+                    }
+                }
+                foreach ( $existing_contact[$details_key] ?? [] as $contact_value ){
                     //don't delete the value if it will be updated later.
                     $continue = true;
                     foreach ( $values as $field ){
@@ -2199,10 +2211,15 @@ class Disciple_Tools_Posts
                         }
                     }
                 }
+                // Only the values left on the record count as existing when adding new ones.
+                $kept_values = [];
+                foreach ( $values as $field ){
+                    if ( isset( $field['key'] ) && empty( $field['delete'] ) ){
+                        $kept_values[] = $field['value'] ?? $existing_values[$field['key']] ?? null;
+                    }
+                }
+                $existing_values = $kept_values;
             }
-            $existing_values = array_map( function( $value ){
-                return $value['value'];
-            }, $existing_contact[$details_key] ?? [] );
             foreach ( $values as $field ){
                 if ( isset( $field['delete'] ) && $field['delete'] == true ){
                     if ( !isset( $field['key'] ) ){
