@@ -1209,15 +1209,10 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 <tbody>
                 <?php
                 /* disable button */
-                if ( ! isset( $_GET['loop'] ) ) {
-                    ?>
-                    <script>
-                        jQuery(document).ready(function(){
-                            jQuery('#upgrade_button').removeAttr('disabled')
-                            jQuery('#show_message').hide()
-                        })
-                    </script>
-                    <?php
+                $is_starting = isset( $_GET['loop'], $_GET['start_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['start_nonce'] ) ), 'dt_levels_upgrade' );
+                $is_running = isset( $_GET['loop'], $_GET['step'], $_GET['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['nonce'] ) ), 'loop' . get_current_user_id() );
+                if ( !$is_starting && !$is_running ) {
+                    $this->stop_waiting();
                 }
                 /* Start loop & add spinner */
                 if ( isset( $_GET['loop'], $_GET['start_nonce'] ) && ! isset( $_GET['step'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['start_nonce'] ) ), 'dt_levels_upgrade' ) ) {
@@ -1279,8 +1274,20 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
                 ?>
                 Ooops. Error found. Step <?php echo esc_html( $step ); ?><br>
                 <?php
-                print_r( $result );
+                echo esc_html( is_wp_error( $result ) ? $result->get_error_message() : '' );
+                $this->stop_waiting();
             }
+        }
+
+        private function stop_waiting(){
+            ?>
+            <script>
+                jQuery(document).ready(function(){
+                    jQuery('#upgrade_button').removeAttr('disabled')
+                    jQuery('#show_message').hide()
+                })
+            </script>
+            <?php
         }
         public $steps = [
             '', // 0
@@ -1536,6 +1543,22 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             if ( $copied === false && $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->dt_location_grid ) ) ) ) {
                 return new WP_Error( __METHOD__, 'Failed to copy the custom locations' );
             }
+            // keep the names and populations an admin changed on standard locations
+            $names = $wpdb->query( "
+                UPDATE {$wpdb->prefix}dt_location_grid_upgrade s
+                INNER JOIN $wpdb->dt_location_grid l ON l.grid_id = s.grid_id
+                SET s.alt_name = l.alt_name, s.alt_name_changed = l.alt_name_changed
+                WHERE s.grid_id < 1000000000 AND l.alt_name IS NOT NULL AND BINARY l.alt_name <> BINARY l.name
+            " );
+            $populations = $wpdb->query( "
+                UPDATE {$wpdb->prefix}dt_location_grid_upgrade s
+                INNER JOIN $wpdb->dt_location_grid l ON l.grid_id = s.grid_id
+                SET s.alt_population = l.alt_population
+                WHERE s.grid_id < 1000000000 AND l.alt_population IS NOT NULL AND l.alt_population <> l.population
+            " );
+            if ( $copied !== false && ( $names === false || $populations === false ) ) {
+                return new WP_Error( __METHOD__, 'Failed to copy the edited names and populations' );
+            }
 
             return true;
         }
@@ -1545,6 +1568,11 @@ if ( ! class_exists( 'DT_Mapping_Module_Admin' ) ) {
             $new_table = $wpdb->prefix . 'dt_location_grid_upgrade';
             $old_table = $wpdb->prefix . 'dt_location_grid_old';
             // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $has_new_table = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $new_table ) ) );
+            if ( !$has_new_table && (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$wpdb->dt_location_grid` WHERE grid_id < 1000000000" ) > self::FULL_GRID_MIN_COUNT ){
+                // the swap ran already
+                return true;
+            }
             $new_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table`" );
             $new_standard_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$new_table` WHERE grid_id < 1000000000" );
             $live_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$wpdb->dt_location_grid`" );
