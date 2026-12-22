@@ -54,11 +54,7 @@ jQuery(document).ready(function ($) {
       let max =
         mapbox_library_api.current_map_type === 'points' &&
         data.response.features.length > 500000;
-      if (
-        !max &&
-        query.response.features.length > 0 &&
-        query.response.features.length === limit
-      ) {
+      if (!max && query.has_more) {
         return mapbox_library_api.recursive_load(
           body,
           data,

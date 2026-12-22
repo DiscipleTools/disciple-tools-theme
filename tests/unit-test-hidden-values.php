@@ -181,6 +181,18 @@ class Hidden_Values_Test extends WP_UnitTestCase {
         $this->assertSame( [ 'Open' ], array_column( array_column( $result['features'], 'properties' ), 'name' ) );
         $rows = $method->invoke( $map, [ [ 'post_id' => $private, 'post_title' => 'Private' ], [ 'post_id' => $open, 'post_title' => 'Open' ] ] );
         $this->assertSame( [ 'Open' ], array_column( $rows, 'post_title' ) );
+
+        $names = [];
+        $pages = 0;
+        do {
+            $request = new WP_REST_Request( 'POST', '/' );
+            $request->set_body_params( [ 'post_type' => 'contacts', 'slug' => 'records', 'limit' => 1, 'offset' => $pages ] );
+            $page = $map->post_type_geojson( $request );
+            $names = array_merge( $names, array_column( array_column( $page['response']['features'], 'properties' ), 'name' ) );
+            $pages++;
+        } while ( $page['has_more'] && $pages < 5 );
+        $this->assertSame( [ 'Open' ], $names );
+        $this->assertSame( 3, $pages );
     }
 
     public function test_baptism_highlights_keep_baptizer_and_baptized_apart() {

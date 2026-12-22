@@ -173,6 +173,7 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
 
     public function post_type_geojson( WP_REST_Request $request ){
         $response = [];
+        $has_more = false;
         $params = $request->get_json_params() ?? $request->get_body_params();
         $offset = !empty( $params['offset'] ) ? $params['offset'] : 0;
         $limit = !empty( $params['limit'] ) ? $params['limit'] : 500000;
@@ -207,7 +208,9 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
                 }
 
                 // Execute request query.
-                $response = $this->remove_hidden_contacts( Disciple_Tools_Mapping_Queries::post_type_geojson( $params['post_type'], $params, $offset, $limit ) );
+                $response = Disciple_Tools_Mapping_Queries::post_type_geojson( $params['post_type'], $params, $offset, $limit );
+                $has_more = count( $response['features'] ) >= (int) $limit;
+                $response = $this->remove_hidden_contacts( $response );
 
                 // Ensure to unset user_id for security reasons.
                 unset( $params['user_id'] );
@@ -216,7 +219,8 @@ class DT_Metrics_Dynamic_Records_Map extends DT_Metrics_Chart_Base
 
         return [
             'request' => $params,
-            'response' => $response
+            'response' => $response,
+            'has_more' => $has_more
         ];
     }
 
