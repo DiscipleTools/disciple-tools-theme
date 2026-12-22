@@ -908,6 +908,8 @@ Groups
     }
 }
 .members-header {
+    white-space: normal;
+    overflow: visible;
     button {
         height: 36px;
         width: max-content;
