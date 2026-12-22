@@ -466,7 +466,7 @@ function makeRecordsCreatedSection(data) {
     return none();
   }
 
-  return data.label;
+  return window.SHAREDFUNCTIONS.escapeHTML(data.label);
 }
 
 function makeCommentFilterSelect() {
