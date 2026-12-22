@@ -593,6 +593,13 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
         }
 
         /**
+         * Whether a field of this record type holds a magic link key. A private field holds each user's own values, whatever its name.
+         */
+        public static function is_link_key_field( string $post_type, $key ): bool {
+            return self::is_link_key( $key ) && empty( DT_Posts::get_post_field_settings( $post_type )[$key]['private'] );
+        }
+
+        /**
          * SQL condition for meta rows that don't hold a magic link key.
          */
         public static function get_not_link_key_sql( string $column ): string {
@@ -614,6 +621,9 @@ if ( ! class_exists( 'DT_Magic_URL' ) ) {
             if ( empty( $link_keys ) || self::can_see_link_keys( (int) $post['ID'] ) ){
                 return $post;
             }
+            $link_keys = array_filter( $link_keys, function ( $key ) use ( $post ){
+                return self::is_link_key_field( (string) get_post_type( $post['ID'] ), $key );
+            } );
             return array_diff_key( $post, array_flip( $link_keys ) );
         }
 

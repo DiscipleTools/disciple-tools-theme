@@ -74,7 +74,9 @@ class DT_Posts extends Disciple_Tools_Posts {
             return new WP_Error( __FUNCTION__, 'You do not have permission to link a contact to a user', [ 'status' => 403 ] );
         }
 
-        $link_keys = array_filter( array_keys( $fields ), [ 'DT_Magic_URL', 'is_link_key' ] );
+        $link_keys = array_filter( array_keys( $fields ), function ( $field_key ) use ( $post_type ){
+            return DT_Magic_URL::is_link_key_field( $post_type, $field_key );
+        } );
         if ( !empty( $link_keys ) && $post_id && !DT_Magic_URL::can_see_link_keys( $post_id ) ){
             return new WP_Error( __FUNCTION__, 'You do not have permission to change the app links of this user', [ 'status' => 403 ] );
         }

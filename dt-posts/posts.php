@@ -1259,8 +1259,8 @@ class Disciple_Tools_Posts
         }
         if ( $check_permissions ){
             // Whether a record matches would reveal the value of a field that isn't shown.
-            $is_searchable = function ( $field ) use ( $post_fields ){
-                return is_string( $field ) && isset( $post_fields[$field]['type'] ) && $post_fields[$field]['type'] !== 'hash' && !DT_Magic_URL::is_link_key( $field );
+            $is_searchable = function ( $field ) use ( $post_fields, $post_type ){
+                return is_string( $field ) && isset( $post_fields[$field]['type'] ) && $post_fields[$field]['type'] !== 'hash' && !DT_Magic_URL::is_link_key_field( $post_type, $field );
             };
             $fields_to_search = array_values( array_filter( $fields_to_search, function ( $field ) use ( $is_searchable ){
                 return in_array( $field, [ 'name', 'comms', 'comment', 'all' ], true ) || $is_searchable( $field );
