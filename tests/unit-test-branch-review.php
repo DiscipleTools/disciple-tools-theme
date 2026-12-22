@@ -287,6 +287,55 @@ class Branch_Review_Test extends WP_UnitTestCase {
         return [ 'submitted' => [ false ], 'copied' => [ true ] ];
     }
 
+    public function test_merge_refused_for_a_private_field_changes_nothing() {
+        $primary = $this->record( $this->owner, [ 'nickname' => 'Before', 'test_private_text' => 'mine' ] );
+        $archived = $this->record( $this->owner, [ 'test_private_text' => 'archived' ] );
+        DT_Posts::add_post_comment( 'contacts', $archived, 'Archived comment', 'comment', [], false, true );
+        $merge = function () use ( $primary, $archived ) {
+            $result = DT_Duplicate_Checker_And_Merging::merge_posts( 'contacts', $primary, $archived, [ 'nickname' => 'After', 'test_private_text' => '' ], true );
+            $this->assertSame( $this->owner, get_current_user_id() );
+            wp_cache_flush();
+            return $result;
+        };
+        $state = function () use ( $primary ) {
+            $post = DT_Posts::get_post( 'contacts', $primary, false );
+            return [ $post['nickname'], $post['test_private_text'] ?? '', count( get_comments( [ 'post_id' => $primary, 'type' => 'comment' ] ) ) ];
+        };
+        $guard = function ( $fields ) {
+            return isset( $fields['test_private_text'] ) ? new WP_Error( 'guard', 'Refused', [ 'status' => 403 ] ) : $fields;
+        };
+        add_filter( 'dt_post_update_fields', $guard, 50 );
+        $this->assertWPError( $merge() );
+        remove_filter( 'dt_post_update_fields', $guard, 50 );
+        $this->assertSame( [ 'Before', 'mine', 0 ], $state() );
+
+        $this->assertTrue( $merge() );
+        $this->assertSame( [ 'After', '', 1 ], $state(), 'a private field cleared in the merge stays empty' );
+    }
+
+    public function test_connection_a_plugin_removes_from_a_merge_stays_on_the_archived_record() {
+        $kept = $this->record( $this->owner, [ 'title' => 'Kept' ], 'groups' );
+        $moved = $this->record( $this->owner, [ 'title' => 'Moved' ], 'groups' );
+        $primary = $this->record( $this->owner );
+        $archived = $this->record( $this->owner, [ 'groups' => [ 'values' => [ [ 'value' => $kept ], [ 'value' => $moved ] ] ] ] );
+        $guard = function ( $fields, $post_type, $post_id ) use ( $primary, $kept ) {
+            if ( $post_id === $primary && isset( $fields['groups']['values'] ) ) {
+                $fields['groups']['values'] = array_filter( $fields['groups']['values'], function ( $group ) use ( $kept ) {
+                    return (int) $group['value'] !== $kept;
+                } );
+            }
+            return $fields;
+        };
+        add_filter( 'dt_post_update_fields', $guard, 50, 3 );
+        $this->assertTrue( DT_Duplicate_Checker_And_Merging::merge_posts( 'contacts', $primary, $archived, [] ) );
+        remove_filter( 'dt_post_update_fields', $guard, 50 );
+        wp_cache_flush();
+        $groups = function ( $post_id ) {
+            return array_map( 'intval', array_column( DT_Posts::get_post( 'contacts', $post_id, false, false )['groups'], 'ID' ) );
+        };
+        $this->assertSame( [ [ $moved ], [ $kept ] ], [ $groups( $primary ), $groups( $archived ) ] );
+    }
+
     public function test_merge_copies_tasks_and_links_once() {
         $task = function ( $text ) {
             return [ 'values' => [ [ 'value' => $text, 'date' => '2026-01-01' ] ] ];

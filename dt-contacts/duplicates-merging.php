@@ -693,26 +693,17 @@ class DT_Duplicate_Checker_And_Merging {
         }
 
         foreach ( $update as $key => $value ){
-            $field_type = $field_settings[ $key ]['type'] ?? null;
-
             // Remove private fields; which are handled directly, along with tasks
             if ( isset( $field_settings[ $key ]['private'] ) && $field_settings[ $key ]['private'] ) {
                 unset( $update[ $key ] );
             }
-
-            //remove merged connection fields from archived
-            if ( $field_type === 'connection' ){
-                $update_for_duplicate[ $key ]['values'] = [];
-                foreach ( $value['values'] as $update_value ) {
-                    if ( empty( $update_value['deleted'] ) ){
-                        $update_for_duplicate[ $key ]['values'][] = [
-                            'value'  => $update_value['value'],
-                            'delete' => true
-                        ];
-                    }
-                }
-            }
         }
+        // Private fields that hold one value per user
+        $single_value_types = [ 'text', 'textarea', 'date', 'datetime', 'key_select', 'boolean', 'number' ];
+        $single_value_fields = array_filter( $field_settings, function ( $field ) use ( $single_value_types ) {
+            return !empty( $field['private'] ) && in_array( $field['type'], $single_value_types, true );
+        } );
+        $chosen_values = array_intersect_key( $args, $single_value_fields );
 
         //Keep duplicate data override info.
         if ( isset( $field_settings['duplicate_data'] ) ) {
@@ -729,10 +720,36 @@ class DT_Duplicate_Checker_And_Merging {
         };
 
         // Plugins check the submitted and copied values as this user. This comes first, so a refused merge copies nothing.
-        $update_return = DT_Posts::update_post( $post_type, $primary_post_id, $update, true, false, [ 'before_save' => $save_as_duplicate_checker ] );
+        $update_return = DT_Posts::update_post( $post_type, $primary_post_id, $update, true, false, [
+            'before_save' => function () use ( $post_type, $primary_post_id, $chosen_values, $save_as_duplicate_checker ) {
+                // The private values this user chose are saved as this user.
+                $saved = empty( $chosen_values ) ? true : DT_Posts::update_post( $post_type, $primary_post_id, $chosen_values, true, false );
+                if ( !is_wp_error( $saved ) ) {
+                    $save_as_duplicate_checker();
+                }
+                return $saved;
+            },
+        ] );
         wp_set_current_user( $current_user_id );
         if ( is_wp_error( $update_return ) ) {
             return $update_return;
+        }
+
+        //remove merged connection fields from archived, except those the primary record didn't get
+        foreach ( $update as $key => $value ) {
+            if ( ( $field_settings[ $key ]['type'] ?? '' ) !== 'connection' ) {
+                continue;
+            }
+            $connected_ids = array_map( 'intval', array_column( $update_return[ $key ] ?? [], 'ID' ) );
+            $update_for_duplicate[ $key ]['values'] = [];
+            foreach ( $value['values'] ?? [] as $update_value ) {
+                if ( !empty( $update_value['delete'] ) || in_array( (int) $update_value['value'], $connected_ids, true ) ) {
+                    $update_for_duplicate[ $key ]['values'][] = [
+                        'value'  => $update_value['value'],
+                        'delete' => true
+                    ];
+                }
+            }
         }
 
         if ( $merge_comments ) {
@@ -749,13 +766,11 @@ class DT_Duplicate_Checker_And_Merging {
             }
         }
 
-        // Copy over private fields and tasks. A field that holds one value per user keeps the value of the primary record.
+        // Copy over private fields and tasks. A field that holds one value per user keeps the value of the primary record,
+        // and what this user chose, even if that is an empty value.
         global $wpdb;
-        $single_value_types = [ 'text', 'textarea', 'date', 'datetime', 'key_select', 'boolean', 'number' ];
-        $single_value_fields = array_filter( $field_settings, function ( $field ) use ( $single_value_types ) {
-            return !empty( $field['private'] ) && in_array( $field['type'], $single_value_types, true );
-        } );
         $single_value_keys_sql = dt_array_to_sql( array_keys( $single_value_fields ) ?: [ 'none' ] );
+        $chosen_keys_sql = dt_array_to_sql( array_keys( $chosen_values ) ?: [ 'none' ] );
         // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         // a cleared field has an empty row
         $wpdb->query( $wpdb->prepare( "
@@ -766,6 +781,7 @@ class DT_Duplicate_Checker_And_Merging {
             SELECT archived.user_id, %d, archived.meta_key, archived.meta_value, archived.date, archived.category
             FROM $wpdb->dt_post_user_meta archived
             WHERE archived.post_id = %d
+            AND NOT ( archived.user_id = %d AND archived.meta_key IN ( $chosen_keys_sql ) )
             AND NOT EXISTS (SELECT 1
             FROM $wpdb->dt_post_user_meta existing
             WHERE existing.user_id = archived.user_id
@@ -776,17 +792,8 @@ class DT_Duplicate_Checker_And_Merging {
                 AND existing.date <=> archived.date
                 AND existing.category <=> archived.category
             ) ) )
-        ", $primary_post_id, $archiving_post_id, $primary_post_id ) );
+        ", $primary_post_id, $archiving_post_id, $current_user_id, $primary_post_id ) );
         // phpcs:enable
-
-        // The private values this user chose are saved as this user.
-        $chosen_values = array_intersect_key( $args, $single_value_fields );
-        if ( !empty( $chosen_values ) ) {
-            $saved = DT_Posts::update_post( $post_type, $primary_post_id, $chosen_values, true, false );
-            if ( is_wp_error( $saved ) ) {
-                return $saved;
-            }
-        }
 
         // copy over users the contact is shared with.
         $wpdb->query( $wpdb->prepare( "
