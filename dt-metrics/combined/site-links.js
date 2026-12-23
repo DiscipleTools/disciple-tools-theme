@@ -4,7 +4,7 @@ jQuery(document).ready(function ($) {
   }
 
   function display_site_link_metrics() {
-    jQuery('#metrics-sidemenu').foundation('down', jQuery('#combined-menu'));
+    jQuery('#metrics-sidemenu').foundation('down', jQuery('#access-menu'));
 
     let chartDiv = jQuery('#chart');
 

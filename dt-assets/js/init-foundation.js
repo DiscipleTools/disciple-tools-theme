@@ -1,14 +1,10 @@
 import { Foundation } from 'foundation-sites/js/foundation.core';
-import { Accordion } from 'foundation-sites/js/foundation.accordion';
-import { AccordionMenu } from 'foundation-sites/js/foundation.accordionMenu';
 import { Drilldown } from 'foundation-sites/js/foundation.drilldown';
 import { Dropdown } from 'foundation-sites/js/foundation.dropdown';
 import { DropdownMenu } from 'foundation-sites/js/foundation.dropdownMenu';
 import { Equalizer } from 'foundation-sites/js/foundation.equalizer';
 import { Magellan } from 'foundation-sites/js/foundation.magellan';
 import { OffCanvas } from 'foundation-sites/js/foundation.offcanvas';
-import { Tabs } from 'foundation-sites/js/foundation.tabs';
-import { ResponsiveAccordionTabs } from 'foundation-sites/js/foundation.responsiveAccordionTabs';
 import { ResponsiveMenu } from 'foundation-sites/js/foundation.responsiveMenu';
 import { SmoothScroll } from 'foundation-sites/js/foundation.smoothScroll';
 import { Sticky } from 'foundation-sites/js/foundation.sticky';
@@ -73,8 +69,10 @@ class DeprecatedSticky extends Sticky {
 }
 
 // Register plugins
-Foundation.plugin(Accordion, 'Accordion');
-Foundation.plugin(AccordionMenu, 'AccordionMenu');
+// Accordion, AccordionMenu, Tabs and ResponsiveAccordionTabs are replaced by
+// DtUI (dt-assets/js/dt-ui/accordion.js, tabs.js), which also provides
+// window.Foundation.Accordion / .AccordionMenu / .Tabs /
+// .ResponsiveAccordionTabs for backward compatibility.
 Foundation.plugin(Drilldown, 'Drilldown');
 Foundation.plugin(Dropdown, 'Dropdown');
 Foundation.plugin(DropdownMenu, 'DropdownMenu');
@@ -83,8 +81,6 @@ Foundation.plugin(Magellan, 'Magellan');
 // Deprecated: the theme's mobile nav is DtUI.drawer (dt-assets/parts/nav-mobile.php).
 // Registered only for plugins that still use data-off-canvas (see above).
 Foundation.plugin(DeprecatedOffCanvas, 'OffCanvas');
-Foundation.plugin(Tabs, 'Tabs');
-Foundation.plugin(ResponsiveAccordionTabs, 'ResponsiveAccordionTabs');
 Foundation.plugin(ResponsiveMenu, 'ResponsiveMenu');
 // Reveal is replaced by DtUI.modal (dt-assets/js/dt-ui), which also provides
 // window.Foundation.Reveal for backward compatibility.

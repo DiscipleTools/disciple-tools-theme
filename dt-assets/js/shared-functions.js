@@ -32,7 +32,10 @@ jQuery(document).ready(function ($) {
         wpApiShare.post_type,
       );
     }
-    $('.grid').masonry('layout');
+    // Masonry is only loaded on record pages; list pages have tiles too.
+    if ($.fn.masonry) {
+      $('.grid').masonry('layout');
+    }
   });
   $('.bordered-box').each((index, item) => {
     let id = $(item).attr('id');
@@ -1074,7 +1077,9 @@ window.SHAREDFUNCTIONS = {
       linkList.querySelector('.section-subheader').style.display = 'block';
     }
 
-    jQuery('.grid').masonry('layout'); //resize or reorder tile
+    if (jQuery.fn.masonry) {
+      jQuery('.grid').masonry('layout'); //resize or reorder tile
+    }
   },
 
   /**

@@ -1,6 +1,6 @@
 # Removing Foundation JS (DtUI)
 
-Status: **Phase 1 (Modal) merged. Phase 3 (mobile nav and sticky) implemented on its branch; phase 2 in progress.** Foundation's **CSS** is out of scope: classes like `grid-x`, `cell`, `button`, `reveal`, `dropdown-pane` stay. Only the JavaScript plugins are being replaced.
+Status: **Phases 1 (Modal) and 3 (mobile nav and sticky) released in v1.84.0. Phase 2 (Accordion, AccordionMenu, Tabs) implemented on branch `foundation-js-removal-p2-accordion-tabs`.** Foundation's **CSS** is out of scope: classes like `grid-x`, `cell`, `button`, `reveal`, `dropdown-pane` stay. Only the JavaScript plugins are being replaced.
 
 ## Why
 
@@ -21,12 +21,14 @@ dt-assets/js/dt-ui/
   index.js              window.DtUI public API; wires everything up
   util.js               element resolution, Foundation-compatible data-option parsing, events, deprecation
   triggers.js           click delegation for data-open / data-close / data-toggle (shared by all components)
-  foundation-compat.js  $.fn.foundation wrapper + window.Foundation.Reveal shim
+  foundation-compat.js  $.fn.foundation wrapper; components register a resolver + legacy constructors
   modal.js              Reveal replacement
+  accordion.js          Accordion + AccordionMenu replacement (also takes ResponsiveAccordionTabs markup)
+  tabs.js               Tabs replacement
 dt-assets/scss/_dt-ui.scss
 ```
 
-New components register with `registerTriggerTarget()` in `triggers.js`. Each component should expose `open/close/toggle` controllers and add a branch in `foundation-compat.js`.
+New components that respond to `data-open`/`data-close`/`data-toggle` register with `registerTriggerTarget()` in `triggers.js` (accordions and tabs don't: Foundation's didn't either). Every component calls `registerFoundationComponent()` (from `foundation-compat.js`, done in `index.js`) with an `init(roots)` for `$(root).foundation()`, a `resolve(element)` returning the element's instance for `$(el).foundation('method', …)`, and the legacy constructors to put on `window.Foundation`.
 
 ### Why a `<dialog>` wrapper instead of the `<dt-modal>` web component
 
@@ -65,10 +67,10 @@ Counts are occurrences in the theme (excluding `vendor`, `node_modules`, `build`
 |---|---|---|---|---|---|
 | **Reveal** (modals) | `data-reveal` ×54 in 34 files; `data-open` ×16; `data-close` ×93; `.foundation('open')` ×46, `'close'` ×24; `new Foundation.Reveal()` ×6; `open/closed.zf.reveal` listeners ×13; `$(document).foundation()` re-init after injecting markup ×2 (dt-storage.js) | autolink, bulk-magic-link-sender, maarifa, demo-content: markup, `.foundation('open'/'close')`, `new Foundation.Reveal()` | `data-reset-on-close` ×17, `data-v-offset` ×11, `data-close-on-click="false"`; sizes `tiny/small/medium/large/full`; global `Reveal.defaults.closeOnClick = false` | `<dialog>`-backed `DtUI.modal` | **1 ✅** |
 | **Triggers** util (`data-open/close/toggle`) | Used by Reveal, Dropdown, OffCanvas | (via the above) | n/a | `dt-ui/triggers.js` | 1 ✅ (shared) |
-| **AccordionMenu** | `data-accordion-menu` ×4 (off-canvas nav, metrics + user-management side menus); `.foundation('down', $el)` ×12 (every metrics page) | **plugin-starter-template, journeys**: `$('#metrics-sidemenu').foundation('down', …)` (copied by every metrics plugin built from the starter) | `data-multi-expand` | Nested `<ul>` + toggle buttons, or `<details>`; compat for `'down'`/`'up'` | 2 |
-| **Accordion** | `data-accordion` ×18 / `data-accordion-item` ×11 (list filters, maps legends built in JS, user templates); code reads/writes `.accordion-item.is-active` | none seen | `data-multi-expand`, `data-allow-all-closed` | Keep `.accordion-item`/`is-active` classes, vanilla toggle | 2 |
-| **Tabs** | `data-tabs` ×6 (filter modal, user management, assign-role); `change.zf.tabs` listener in modular-list.js; modular-list toggles `.tabs-panel.is-active` itself | none seen | `data-tabs-target` | ~60-line vanilla tabs with ARIA; fire `change.zf.tabs` | 2 |
-| **ResponsiveAccordionTabs** | archive-template.php ×2 (list filter tabs: `accordion medium-tabs large-accordion`) | none seen | | Probably just the accordion (the config is accordion at every size *except* medium); confirm with design | 2 |
+| **AccordionMenu** | `data-accordion-menu` ×3 (metrics, user-management and add-user side menus; the old off-canvas nav had a fourth, removed in phase 3); `.foundation('down', $el)` ×17 (every metrics page) | **plugin-starter-template, journeys**: `$('#metrics-sidemenu').foundation('down', …)` (copied by every metrics plugin built from the starter) | `data-multi-expand` (ignored by Foundation's AccordionMenu, whose option is `multiOpen`, default true) | `dt-ui/accordion.js` `AccordionMenu`; compat for `'down'`/`'up'`/`'toggle'`/`'hideAll'`/`'showAll'` | **2 ✅** |
+| **Accordion** | `data-accordion` ×3 + `data-accordion-item` ×11, built in JS (maps hierarchy lists in maps_library.js, dynamic-records-map.js, mapbox-coverage-map.js, then `list.foundation()`); list filters (modular-list.js, `new Foundation.Accordion()`); code reads/writes `.accordion-item.is-active` | none seen | `allowAllClosed: true` + `slideSpeed: 100` passed to `new Foundation.Accordion()` (list filters) | `dt-ui/accordion.js` `Accordion`, same classes | **2 ✅** |
+| **Tabs** | `data-tabs` ×3 (list filter modal `#filter-tabs`, user modal `#example-tabs`, dispatcher `#assign-role-tabs`); `change.zf.tabs` listener in modular-list.js; modular-list toggles `.tabs-panel.is-active` itself; user-management.js binds to the generated link id `#dmm-label` | none seen | `data-tabs-target` | `dt-ui/tabs.js`; fires `change.zf.tabs` with `($tab, $panel)` | **2 ✅** |
+| **ResponsiveAccordionTabs** | archive-template.php ×2 (list filter tabs: `accordion medium-tabs large-accordion`) | none seen | | Plain accordion (see below) | **2 ✅** |
 | **Dropdown** (pane) | `data-dropdown` ×3 (notifications pane, mobile add-new, comment reactions built in comments.js); `data-toggle` ×4 | none seen | `data-position`, `data-alignment`, `data-hover`, `data-hover-pane`, `data-close-on-click`; `.foundation('close')` on mobile add-new | Popover API (`popover` + anchor positioning, with a JS position fallback) | 4 |
 | **DropdownMenu** | `data-dropdown-menu` ×6 (top nav "More", list bulk-actions, details bar, module-access) | none seen | `data-click-open`, `dropdownmenu-arrow-color` | CSS `:hover`/`:focus-within` + a small click/keyboard script | 4 |
 | **OffCanvas** | header.php + nav-offcanvas.php (mobile nav). The `.off-canvas-wrapper` (`overflow: hidden`) wrapped the whole page and broke CSS `position: sticky` everywhere. | demo-content appends modals to `.off-canvas-content`. **share-app**, **streams** (`magic/magic-reports.php`), **reporting-app** (`magic/portal.php`), **prayer-list** (`magic-link/prayer-list-daily.html`) and **saturation-map** (`pages/pray/action-global-map.php`, `action-custom-map.php`, `pages/race/big-map.php`) have their own `data-off-canvas` menus and panels on magic link pages, which load the theme's `site-js`. dt-learn sets `height: 100%` on `.off-canvas-wrapper` / `.off-canvas-content`. autolink and dashboard hook `off_canvas_menu_options`, which the theme stopped reading in #1203 (both navs use `dt_nav` / `desktop_navbar_menu_options`). | | `<dialog>` drawer (`DtUI.drawer`) | 3 ✅ theme. Plugin use deprecated (console warning); removed in 6 |
@@ -86,6 +88,8 @@ Counts are occurrences in the theme (excluding `vendor`, `node_modules`, `build`
 - **Bare `data-reset-on-close` has never done anything.** jQuery's `.data()` reads an empty attribute as `""`, which is falsy, so Foundation skipped the reset. DtUI uses the same parsing to keep behavior identical. Only `data-reset-on-close="true"` resets, and that rewrites the modal's `innerHTML` (dropping event handlers), just like Foundation did.
 - **Modals don't use `showModal()` by default.** A top-layer modal dialog makes everything outside it inert. Widgets that append to `<body>` would sit underneath and stop responding: daterangepicker (task modal, filter modal, user modal), the genmap popover, and unknown plugin widgets. DtUI uses `dialog.show()` with Foundation's z-index, focus trap and Escape handling. `data-native-modal="true"` opts in per modal. Flip the default once body-appended widgets are gone (e.g. replaced by `dt-*` web components).
 - **Duplicate modal ids exist** (`revert-modal` appears twice on the contact record page). This was already the case and is harmless, but worth cleaning up.
+- **ResponsiveAccordionTabs is gone; its elements are plain accordions.** Both uses (`#list-filter-tabs` and the split-by summary, archive-template.php) say `accordion medium-tabs large-accordion`. With Foundation, at 640–1023px the list filter `<ul>` got the `tabs` class instead of `accordion` (a 1px border, otherwise still the accordion modular-list.js builds), and **resizing across 640px after load rearranged the already-built filter markup into a tabs layout**, which broke the filter list. Nobody asked for tabs there, so DtUI uses the base (small-screen) rule at every width. A `[data-responsive-accordion-tabs]` whose base rule is `tabs` would become DtUI tabs. `Foundation.ResponsiveAccordionTabs` returns the matching instance.
+- **jQuery event binding.** jQuery's `.click()` / `.trigger('click')` on an `<a>` runs jQuery handlers but never dispatches a native click (jQuery skips the native default for links). The theme opens list-filter tabs and filter-modal tabs that way, so DtUI binds accordion and tabs listeners through jQuery when it's loaded (`listen()` in util.js) and falls back to `addEventListener` without it.
 - The theme's own JS never triggers `*.zf.trigger` events manually, so DtUI doesn't listen for them. It uses its own click delegation instead. Listening as well would double-fire with Foundation's still-loaded Triggers util and cancel out `data-toggle`.
 
 ---
@@ -101,7 +105,7 @@ Each phase is one PR and ships in a theme release. Every phase follows the same 
 
 The theme's own call sites (`.foundation('open')` → `DtUI.modal.open()`) can be migrated in any later PR. Nothing depends on that happening first.
 
-### Phase 1: Modal ✅ (this change)
+### Phase 1: Modal ✅ (merged, #2949)
 
 - `DtUI.modal.open/close/toggle/get/init`, and the `Modal` class.
 - Compat: `$(el).foundation('open'|'close'|'toggle'|'_destroy')`, `$(document).foundation()` re-init, `new Foundation.Reveal($el)`, `Foundation.Reveal.defaults`, `$el.data('zfPlugin')`, `open.zf.reveal`/`closed.zf.reveal`, `.is-reveal-open`/`.zf-has-scroll` on `<html>`, `aria-hidden` updates, Foundation's `vOffset` positioning, multipleOpened=false behavior, focus restore, `data-options="key:value;"` parsing, `closed.zf.reveal` fired after the content reset and focus restore, and a bare `data-close` closing the modal unless it's inside a `[data-closable]` (it passes through accordions, tabs and dropdowns, as with Foundation).
@@ -118,13 +122,27 @@ The theme's own call sites (`.foundation('open')` → `DtUI.modal.open()`) can b
 - Full manual checklist: [foundation-js-removal-modal-tests.md](foundation-js-removal-modal-tests.md).
 - Still to test before release: magic-link pages (autolink and bulk-magic-link-sender mapbox modal), dt-storage upload modal, release-notification modal, genmap modals, user-initial-setup, maarifa tile, demo-content install modal.
 
-### Phase 2: Accordion, AccordionMenu, Tabs
+### Phase 2: Accordion, AccordionMenu, Tabs ✅ (branch `foundation-js-removal-p2-accordion-tabs`)
 
-- Keep classes `accordion-item`, `is-active`, `tabs-title`, `tabs-panel`. The theme JS reads and writes them directly.
-- Compat: `.foundation('down', $target)` / `'up'` / `'toggle'` on accordion menus. **Plugins built from the starter template call this.** Fire `change.zf.tabs`. `$(container).foundation()` must initialize accordions built in JS (the maps libraries do this).
-- Decide what ResponsiveAccordionTabs should become (see the inventory).
+- `DtUI.accordion.open/close/toggle(pane)` (pane = `.accordion-content`, its `.accordion-item`, id, selector or jQuery), `.get`, `.init`; `DtUI.accordionMenu.open/close/toggle(menu, submenu)`, `.get`, `.init`; `DtUI.tabs.select(panel)` or `select(tabs, panel)`, `.get`, `.init`; classes `Accordion`, `AccordionMenu`, `Tabs`.
+- Markup and classes unchanged: `accordion-item`, `is-active` (items, submenus, tab titles and panels), `accordion-content` shown with an inline `display` (Foundation's CSS hides it), `tabs-title`, `tabs-panel`, and the Nest classes AccordionMenu adds (`is-accordion-submenu`, `is-accordion-submenu-parent`, `submenu`, `is-submenu-item`, `data-submenu`), which Foundation's accordion-menu CSS uses. ARIA attributes match Foundation's. Ids derived from existing markup match too, including `<hash>-label` tab link ids, which theme code selects (`#dmm-label`, the filter field search); ids generated for elements without one use a different pattern (`accordion-…`, `acc-menu-…`) than Foundation's random `xxxxxx-accordion`, and nothing selects those.
+- Compat:
+  - `$(el).foundation('down'|'up'|'toggle', $target)` on accordions and accordion menus, `'hideAll'`/`'showAll'` on menus, `'selectTab'` on tabs, `'_destroy'` on all. Calls on elements with no instance yet create it from the markup. A call on an empty collection still throws Foundation's ReferenceError, as before.
+  - `$(root).foundation()` initializes `[data-accordion]`, `[data-accordion-menu]`, `[data-tabs]` and `[data-responsive-accordion-tabs]` inside and including the root. Each element is wrapped in its own try/catch and existing instances are skipped, like Foundation's reflow.
+  - `new Foundation.Accordion/AccordionMenu/Tabs/ResponsiveAccordionTabs($el, options)` returns the DtUI instance. On an existing instance it merges the options and re-scans the items, because modular-list.js rebuilds the filter accordion and calls the constructor again. `.defaults` objects are exposed. `$el.data('zfPlugin')` is set.
+  - Events: `down.zf.accordion`/`up.zf.accordion` (argument: the content pane), `down.zf.accordionMenu`/`up.zf.accordionMenu`, `change.zf.tabs` (`$tab, $panel`), `collapse.zf.tabs`. Native: `dt:accordion:down|up`, `dt:accordion-menu:down|up`, `dt:tabs:change|collapse`, all bubbling, with the instance and elements in `detail`.
+  - Options: Accordion `slideSpeed`, `multiExpand`, `allowAllClosed`; AccordionMenu `slideSpeed`, `multiOpen`; Tabs `activeCollapse`, `wrapOnKeys`, `linkClass`, `linkActiveClass`, `panelClass`, `panelActiveClass`. Read from `data-*` / `data-options` like Foundation.
+  - Keyboard: Accordion Enter/Space/↑/↓/Home/End; AccordionMenu Enter/Space/↑/↓/←/→/Escape; Tabs Enter/Space/arrows (with wrap).
+- Deliberate differences:
+  - **ResponsiveAccordionTabs** is a plain accordion at every width (see "Things to know").
+  - Items marked `.is-active` in the markup open **instantly on init** instead of sliding open on page load.
+  - Tabs look up panels **only inside the `[data-tabs-content]` container**. Foundation closed panels and set their ARIA through a page-wide id lookup, which hit the wrong element when a field key was also an id elsewhere on the page (the list page's `change.zf.tabs` handler works around that, and still runs).
+  - Slides use the Web Animations API (height, vertical padding and margins, like jQuery's slideDown/slideUp) and are skipped with `prefers-reduced-motion`.
+  - Not implemented, because nothing in DT or the scanned plugins uses them: `deepLink`/`updateHistory`/`deepLinkSmudge`, Tabs `matchHeight`/`autoFocus`, AccordionMenu `submenuToggle`/`parentLink`, the `mutateme.zf.trigger` Tabs fired on `[data-mutate]` children. Tabs' destroy no longer hides the titles and panels.
+- Removed from `init-foundation.js`: Accordion, AccordionMenu, Tabs, ResponsiveAccordionTabs. (Foundation's ResponsiveMenu still imports its own AccordionMenu; it has no markup in DT and goes in phase 5.)
+- Verified: lint, Prettier, build, and a jsdom run of the bundle with jQuery (menu `down` routing, list-filter rebuild through `new Foundation.Accordion` + jQuery `.click()`, nested split-by opening, `change.zf.tabs` arguments, duplicate-id panels, maps `list.foundation()`, the DtUI API, keyboard). Manual browser testing done against [foundation-js-removal-phase2-tests.md](foundation-js-removal-phase2-tests.md).
 
-### Phase 3: Mobile nav (OffCanvas) and Sticky ✅ (branch `foundation-js-removal-mobile-nav-sticky`)
+### Phase 3: Mobile nav (OffCanvas) and Sticky ✅ (merged, #2951, released in v1.84.0)
 
 OffCanvas and Sticky are done together because one blocked the other: the off-canvas layout wrapped the whole page in `.off-canvas-wrapper`, whose `overflow: hidden` makes CSS `position: sticky` impossible. That is why the theme needed Foundation's JS Sticky.
 
@@ -197,5 +215,16 @@ document.getElementById('my-modal')
 | `new Foundation.Reveal($el)` | nothing (any `[data-reveal]` is picked up), or `DtUI.modal.init(el)` for markup injected later |
 | `$(document).foundation()` after injecting a modal | nothing needed (opening initializes it on demand), or `DtUI.modal.init(container)` |
 | `.on('closed.zf.reveal', …)` | `addEventListener('dt:modal:closed', …)` |
+
+Accordions, accordion menus and tabs keep their Foundation markup too:
+
+| Instead of | Use |
+|---|---|
+| `$('#metrics-sidemenu').foundation('down', $('#my-menu'))` | `DtUI.accordionMenu.open('metrics-sidemenu', 'my-menu')` |
+| `$('#acc').foundation('down', $pane)` / `'up'` / `'toggle'` | `DtUI.accordion.open(pane)` / `.close(pane)` / `.toggle(pane)` (the pane or its `.accordion-item`) |
+| `$('#tabs').foundation('selectTab', 'panel-id')` | `DtUI.tabs.select('tabs', 'panel-id')` |
+| `new Foundation.Accordion($el, opts)` / `$(container).foundation()` after building markup | `DtUI.accordion.init(container)` (and `DtUI.tabs.init`, `DtUI.accordionMenu.init`) |
+| `.on('change.zf.tabs', (e, $tab, $panel) => …)` | `addEventListener('dt:tabs:change', (e) => e.detail.tab / e.detail.panel)` |
+| `.on('down.zf.accordion', …)` | `addEventListener('dt:accordion:down', …)` |
 
 Set `DtUI.debug = true` in the console to see which legacy calls your plugin makes.

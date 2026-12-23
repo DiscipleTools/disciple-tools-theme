@@ -607,11 +607,15 @@
     if (!list_settings.filters.tabs) {
       return;
     }
-    list_settings.filters.tabs.push({
-      key: 'split_by',
-      label: list_settings.translations.split_by,
-      order: 98, // right before Custom Filters
-    });
+    // setup_filters() runs again after a filter is saved or deleted, on the
+    // same tabs array: only add Split By once.
+    if (!list_settings.filters.tabs.some((tab) => tab.key === 'split_by')) {
+      list_settings.filters.tabs.push({
+        key: 'split_by',
+        label: list_settings.translations.split_by,
+        order: 98, // right before Custom Filters
+      });
+    }
     list_settings.filters.tabs.sort((a, b) => (a.order || 0) - (b.order || 0));
 
     let selected_tab = $('.accordion-item.is-active').data('id');
