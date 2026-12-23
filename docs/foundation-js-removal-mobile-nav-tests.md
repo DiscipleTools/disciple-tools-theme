@@ -1,6 +1,6 @@
 # Mobile nav and sticky test checklist (DtUI phase 3)
 
-Manual test list for replacing Foundation OffCanvas (mobile nav) and Sticky. See [foundation-js-removal.md](foundation-js-removal.md#phase-3-mobile-nav-offcanvas-and-sticky--branch-foundation-js-removal-mobile-nav-sticky).
+Manual test list for replacing Foundation OffCanvas (mobile nav) and Sticky. See [foundation-js-removal.md](foundation-js-removal.md#phase-3-mobile-nav-offcanvas-and-sticky--merged-2951-released-in-v1840).
 
 Keep the console open. Any error is a failure. "Mobile" means a viewport under 640px wide; "desktop" means 640px or wider.
 

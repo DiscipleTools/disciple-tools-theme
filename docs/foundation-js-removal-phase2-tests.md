@@ -85,10 +85,6 @@ Pages (each calls `foundation('down', …)`):
 - [ ] **dt-journeys**: same two files, `charts/charts-base.js:5`, `charts/one-page-chart-template.js:6`.
 - [ ] Other plugins scanned (autolink, bulk-magic-link-sender, maarifa, data-reporting, family-groups, team-module, multisite, palm, freemium, outline-vpn, demo-content, demo-reset) use none of these components; no plugin-specific check.
 
-## Not in this checklist
-
-- The off-canvas mobile menu's `data-accordion-menu` (`dt-assets/parts/nav-offcanvas.php`) is being removed by the mobile-nav PR (its submenus become always expanded). DtUI still initializes it until then, but don't test it here.
-
 ## Console spot checks
 
 ```js
