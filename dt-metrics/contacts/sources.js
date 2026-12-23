@@ -1,5 +1,5 @@
 jQuery(document).ready(function ($) {
-  jQuery('#metrics-sidemenu').foundation('down', jQuery('#contacts-menu'));
+  jQuery('#metrics-sidemenu').foundation('down', jQuery('#access-menu'));
 
   function show_sources_overview() {
     let chartDiv = jQuery('#chart');

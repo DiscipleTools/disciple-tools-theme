@@ -19,7 +19,7 @@ function project_critical_path() {
   let chartDiv = jQuery('#chart');
   let translations = window.dtMetricsProject.translations;
 
-  jQuery('#metrics-sidemenu').foundation('down', jQuery('#combined-menu'));
+  jQuery('#metrics-sidemenu').foundation('down', jQuery('#access-menu'));
 
   chartDiv.empty().html(`
     <div class="section-header">${window.SHAREDFUNCTIONS.escapeHTML(translations.title_critical_path)}</div>

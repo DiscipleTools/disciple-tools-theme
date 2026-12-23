@@ -4,7 +4,7 @@ jQuery(document).ready(function ($) {
   }
 
   function display_daily_activity() {
-    jQuery('#metrics-sidemenu').foundation('down', jQuery('#combined-menu'));
+    jQuery('#metrics-sidemenu').foundation('down', jQuery('#records-menu'));
 
     let chartDiv = jQuery('#chart');
 
